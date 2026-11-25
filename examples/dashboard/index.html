@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="ja" data-jw-profile="logistics" data-jw-density="standard">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ダッシュボード | サンプルロジ</title>
+  <script src="../demo.js"></script>
+  <!-- Demo only: production self-hosts Noto Sans + Noto Sans JP (references/typography.md). --><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../../assets/tokens.css">
+  <link rel="stylesheet" href="../../assets/components.css">
+  <style>
+    /* Header: the user name gives way on phones; the avatar button still opens the account menu. */
+    .ex-user { font-size: var(--jw-font-size-label); font-weight: var(--jw-font-weight-medium); }
+    @media (max-width: 767.98px) { .ex-user { display: none; } }
+
+    /* 要対応 + お知らせ: two cards in one row, equal height. */
+    .ex-split { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--jw-space-4); }
+    @media (max-width: 1023.98px) { .ex-split { grid-template-columns: minmax(0, 1fr); } }
+    .ex-split > .jw-card { display: flex; flex-direction: column; }
+    .ex-attn, .ex-notices { flex: 1; grid-auto-rows: 1fr; } /* both lists hold five rows, so the row lines continue across the two cards */
+    .ex-count { margin-left: var(--jw-space-2); font-size: var(--jw-font-size-small); font-weight: var(--jw-font-weight-regular); color: var(--jw-color-text-muted); }
+
+    /* 要対応: every row shares one grid (subgrid), so status, text, deadline and action line up. */
+    .ex-attn { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; margin: 0; padding: 0; list-style: none; font-size: var(--jw-font-size-label); }
+    .ex-attn__item { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; gap: var(--jw-space-1) var(--jw-space-4); padding: var(--jw-space-3) var(--jw-space-4); border-bottom: 1px solid var(--jw-color-border-subtle); }
+    .ex-attn__item:last-child { border-bottom: 0; }
+    .ex-attn__item.is-overdue { box-shadow: inset var(--jw-border-width-stripe) 0 var(--jw-color-danger); } /* a stripe, never a red row */
+    .ex-attn__meta { display: flex; flex-wrap: wrap; column-gap: var(--jw-space-2); } /* wraps between the number and the shipper, never inside a name */
+    .ex-attn__due { text-align: right; }
+    .ex-attn__item.is-overdue .ex-attn__late { color: var(--jw-color-danger); font-weight: var(--jw-font-weight-medium); }
+    @media (max-width: 767.98px) {
+      .ex-attn { grid-template-columns: minmax(0, 1fr) auto; }
+      .ex-attn__item > * { grid-column: 1; }
+      .ex-attn__item > .ex-attn__action { grid-column: 2; grid-row: 1 / span 3; }
+      .ex-attn__due { text-align: left; font-size: var(--jw-font-size-small); }
+      .ex-attn__due .ex-attn__late { display: inline; margin-left: var(--jw-space-2); }
+    }
+
+    /* お知らせ: the whole row is the link. */
+    .ex-notices { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+    .ex-notices li { display: grid; }
+    .ex-notices li + li { border-top: 1px solid var(--jw-color-border-subtle); }
+    .ex-notice { display: grid; align-content: center; gap: var(--jw-space-1); padding: var(--jw-space-3) var(--jw-space-4); color: inherit; font-size: var(--jw-font-size-label); text-decoration: none; }
+    .ex-notice:hover { background: var(--jw-color-row-hover); color: inherit; }
+    .ex-notice__meta { display: flex; align-items: center; gap: var(--jw-space-2); }
+
+    /* 本日の案件: one line per row; the wrapper scrolls sideways when the columns do not fit. */
+    @media (min-width: 768px) { .ex-table td { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+  </style>
+</head>
+<body>
+<a class="jw-skip" href="#main">本文へ移動</a>
+<div class="jw-app">
+  <nav class="jw-sidebar" aria-label="メインメニュー">
+    <div class="jw-sidebar__brand"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg><span class="jw-sidebar__brand-name">サンプルロジ</span></div>
+    <div class="jw-sidebar__nav">
+      <a class="jw-nav-item" href="#" aria-current="page"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="jw-nav-item__label">ダッシュボード</span></a>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg><span class="jw-nav-item__label">案件管理</span><span class="jw-nav-item__count">5</span></a>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span class="jw-nav-item__label">ブッキング</span></a>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h6"/></svg><span class="jw-nav-item__label">書類作成</span></a>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/></svg><span class="jw-nav-item__label">請求・入金</span></a>
+      <p class="jw-sidebar__group">管理</p>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 8h1"/><path d="M14 8h1"/><path d="M9 12h1"/><path d="M14 12h1"/><path d="M10 21v-4h4v4"/></svg><span class="jw-nav-item__label">取引先</span></a>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16"/><path d="M8 16v-4"/><path d="M12 16V8"/><path d="M16 16v-6"/></svg><span class="jw-nav-item__label">レポート</span></a>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="jw-nav-item__label">設定</span></a>
+    </div>
+    <div class="jw-sidebar__footer">
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span class="jw-nav-item__label">ログアウト</span></a>
+    </div>
+  </nav>
+
+  <header class="jw-header">
+    <p class="jw-header__title">サンプル物流 東京本社</p>
+    <div class="jw-header__actions">
+      <button class="jw-icon-btn" type="button" aria-label="お知らせ（未読3件）"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
+      <span class="ex-user jw-nowrap">山田 太郎</span>
+      <button class="jw-icon-btn" type="button" aria-label="アカウントメニュー" aria-haspopup="menu"><span class="jw-avatar" aria-hidden="true">山</span></button>
+    </div>
+  </header>
+
+  <main class="jw-main" id="main">
+    <div class="jw-page">
+      <div class="jw-page-header">
+        <div>
+          <h1 class="jw-page-header__title">ダッシュボード</h1>
+          <p class="jw-page-header__desc jw-num"><time datetime="2026-11-24T09:30">2026/11/24(火) 09:30</time> 現在の輸送状況です。</p>
+        </div>
+        <div class="jw-page-header__actions">
+          <a class="jw-btn jw-btn--primary" href="#"><svg class="jw-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>案件を新規登録</a>
+        </div>
+      </div>
+
+      <section class="jw-kpi-grid" data-cols="4" aria-label="本日の概況">
+        <div class="jw-kpi">
+          <p class="jw-kpi__label">本日出港予定</p>
+          <p class="jw-kpi__value">12<span class="jw-kpi__unit">件</span></p>
+          <p class="jw-kpi__meta">搬入済 9件 ・ 未搬入 3件</p>
+        </div>
+        <div class="jw-kpi">
+          <p class="jw-kpi__label">本日入港予定</p>
+          <p class="jw-kpi__value">8<span class="jw-kpi__unit">件</span></p>
+          <p class="jw-kpi__meta">到着済 3件 ・ 輸送中 5件</p>
+        </div>
+        <div class="jw-kpi">
+          <p class="jw-kpi__label">通関手続中</p>
+          <p class="jw-kpi__value">5<span class="jw-kpi__unit">件</span></p>
+          <p class="jw-kpi__meta">平均所要日数 1.8日</p>
+        </div>
+        <div class="jw-kpi jw-kpi--attention">
+          <p class="jw-kpi__label">期限超過</p>
+          <p class="jw-kpi__value">3<span class="jw-kpi__unit">件</span></p>
+          <p class="jw-kpi__meta">最長 3日超過 ・ 要対応</p>
+        </div>
+      </section>
+
+      <div class="ex-split">
+        <section class="jw-card" aria-labelledby="attn-title">
+          <div class="jw-card__header">
+            <h2 class="jw-card__title" id="attn-title">要対応<span class="ex-count jw-num">5件</span></h2>
+            <a class="jw-btn jw-btn--ghost jw-btn--sm" href="#">すべて表示</a>
+          </div>
+          <ul class="ex-attn">
+            <li class="ex-attn__item is-overdue">
+              <span class="jw-status jw-status--danger">期限超過</span>
+              <div>
+                <span class="jw-table__primary">B/L発行依頼が未対応です</span>
+                <span class="jw-table__secondary ex-attn__meta jw-num"><span class="jw-nowrap">SMP-2026-1108</span><span class="jw-truncate">テスト物産株式会社</span></span>
+              </div>
+              <p class="ex-attn__due jw-num jw-nowrap">2026/11/21<span class="jw-table__secondary ex-attn__late">3日超過</span></p>
+              <a class="jw-btn jw-btn--sm ex-attn__action" href="#" aria-label="SMP-2026-1108 を確認">確認</a>
+            </li>
+            <li class="ex-attn__item is-overdue">
+              <span class="jw-status jw-status--danger">期限超過</span>
+              <div>
+                <span class="jw-table__primary">請求書が未発行です</span>
+                <span class="jw-table__secondary ex-attn__meta jw-num"><span class="jw-nowrap">SMP-2026-1071</span><span class="jw-truncate">例示食品株式会社</span></span>
+              </div>
+              <p class="ex-attn__due jw-num jw-nowrap">2026/11/22<span class="jw-table__secondary ex-attn__late">2日超過</span></p>
+              <a class="jw-btn jw-btn--sm ex-attn__action" href="#" aria-label="SMP-2026-1071 を確認">確認</a>
+            </li>
+            <li class="ex-attn__item is-overdue">
+              <span class="jw-status jw-status--danger">期限超過</span>
+              <div>
+                <span class="jw-table__primary">輸入許可書を受領していません</span>
+                <span class="jw-table__secondary ex-attn__meta jw-num"><span class="jw-nowrap">SMP-2026-1097</span><span class="jw-truncate">株式会社サンプル商事</span></span>
+              </div>
+              <p class="ex-attn__due jw-num jw-nowrap">2026/11/23<span class="jw-table__secondary ex-attn__late">1日超過</span></p>
+              <a class="jw-btn jw-btn--sm ex-attn__action" href="#" aria-label="SMP-2026-1097 を確認">確認</a>
+            </li>
+            <li class="ex-attn__item">
+              <span class="jw-status jw-status--warning">本日期限</span>
+              <div>
+                <span class="jw-table__primary">船積指示書（S/I）の提出</span>
+                <span class="jw-table__secondary ex-attn__meta jw-num"><span class="jw-nowrap">SMP-2026-1121</span><span class="jw-truncate">見本工業株式会社</span></span>
+              </div>
+              <p class="ex-attn__due jw-num jw-nowrap">2026/11/24<span class="jw-table__secondary ex-attn__late">15:00 まで</span></p>
+              <a class="jw-btn jw-btn--sm ex-attn__action" href="#" aria-label="SMP-2026-1121 を確認">確認</a>
+            </li>
+            <li class="ex-attn__item">
+              <span class="jw-status jw-status--pending">確認待ち</span>
+              <div>
+                <span class="jw-table__primary">本船変更の承認</span>
+                <span class="jw-table__secondary ex-attn__meta jw-num"><span class="jw-nowrap">SMP-2026-1123</span><span class="jw-truncate">サンプル電機株式会社</span></span>
+              </div>
+              <p class="ex-attn__due jw-num jw-nowrap">2026/11/25<span class="jw-table__secondary ex-attn__late">明日</span></p>
+              <a class="jw-btn jw-btn--sm ex-attn__action" href="#" aria-label="SMP-2026-1123 を確認">確認</a>
+            </li>
+          </ul>
+        </section>
+
+        <section class="jw-card" aria-labelledby="news-title">
+          <div class="jw-card__header">
+            <h2 class="jw-card__title" id="news-title">お知らせ</h2>
+            <a class="jw-btn jw-btn--ghost jw-btn--sm" href="#">一覧を見る</a>
+          </div>
+          <ul class="ex-notices">
+            <li><a class="ex-notice" href="#">
+              <span class="ex-notice__meta"><time class="jw-table__secondary jw-num" datetime="2026-11-24">2026/11/24</time><span class="jw-tag">重要</span></span>
+              <span>年末年始の本船スケジュール変更について</span>
+            </a></li>
+            <li><a class="ex-notice" href="#">
+              <span class="ex-notice__meta"><time class="jw-table__secondary jw-num" datetime="2026-11-21">2026/11/21</time><span class="jw-tag">港湾</span></span>
+              <span>東京港 大井ふ頭のゲートオープン時間延長</span>
+            </a></li>
+            <li><a class="ex-notice" href="#">
+              <span class="ex-notice__meta"><time class="jw-table__secondary jw-num" datetime="2026-11-19">2026/11/19</time><span class="jw-tag">システム</span></span>
+              <span>11月28日(土) 22:00〜24:00 のメンテナンス</span>
+            </a></li>
+            <li><a class="ex-notice" href="#">
+              <span class="ex-notice__meta"><time class="jw-table__secondary jw-num" datetime="2026-11-17">2026/11/17</time><span class="jw-tag">料金</span></span>
+              <span>燃料サーチャージ改定（12月適用分）</span>
+            </a></li>
+            <li><a class="ex-notice" href="#">
+              <span class="ex-notice__meta"><time class="jw-table__secondary jw-num" datetime="2026-11-13">2026/11/13</time><span class="jw-tag">通関</span></span>
+              <span>輸入申告に添付する書類の様式変更</span>
+            </a></li>
+          </ul>
+        </section>
+      </div>
+
+      <section class="jw-card" aria-labelledby="today-title">
+        <div class="jw-card__header">
+          <h2 class="jw-card__title" id="today-title">本日の案件<span class="ex-count jw-num">9件</span></h2>
+          <a class="jw-btn jw-btn--ghost jw-btn--sm" href="#">案件一覧へ</a>
+        </div>
+        <div class="jw-table-wrap" role="region" aria-labelledby="today-title" tabindex="0">
+          <table class="jw-table ex-table" data-cards="true">
+            <thead>
+              <tr>
+                <th scope="col">案件番号</th>
+                <th scope="col">荷主</th>
+                <th scope="col">区間</th>
+                <th scope="col">本船/便</th>
+                <th scope="col">ETD</th>
+                <th scope="col">ETA</th>
+                <th scope="col">状態</th>
+                <th scope="col">担当</th>
+              </tr>
+            </thead>
+            <tbody>
+                <tr>
+                  <td class="is-code"><a class="jw-table__primary" href="#">SMP-2026-1124</a></td>
+                  <td data-label="荷主">株式会社サンプル商事</td>
+                  <td data-label="区間">東京 → ロサンゼルス</td>
+                  <td data-label="本船/便">SAMPLE PIONEER 042E</td>
+                  <td data-label="ETD" class="jw-num">2026/11/24</td>
+                  <td data-label="ETA" class="jw-num">2026/12/08</td>
+                  <td data-label="状態"><span class="jw-status jw-status--pending">手配中</span></td>
+                  <td data-label="担当">山田 太郎</td>
+                </tr>
+                <tr>
+                  <td class="is-code"><a class="jw-table__primary" href="#">SMP-2026-1123</a></td>
+                  <td data-label="荷主">サンプル電機株式会社</td>
+                  <td data-label="区間">横浜 → ロッテルダム</td>
+                  <td data-label="本船/便">SAMPLE HARMONY 118W</td>
+                  <td data-label="ETD" class="jw-num">2026/11/24</td>
+                  <td data-label="ETA" class="jw-num">2026/12/27</td>
+                  <td data-label="状態"><span class="jw-status jw-status--progress">通関中</span></td>
+                  <td data-label="担当">佐藤 花子</td>
+                </tr>
+                <tr>
+                  <td class="is-code"><a class="jw-table__primary" href="#">SMP-2026-1121</a></td>
+                  <td data-label="荷主">見本工業株式会社</td>
+                  <td data-label="区間">東京 → シンガポール</td>
+                  <td data-label="本船/便">SAMPLE ORCHID 207S</td>
+                  <td data-label="ETD" class="jw-num">2026/11/24</td>
+                  <td data-label="ETA" class="jw-num">2026/12/03</td>
+                  <td data-label="状態"><span class="jw-status jw-status--warning">書類待ち</span></td>
+                  <td data-label="担当">鈴木 一郎</td>
+                </tr>
+                <tr>
+                  <td class="is-code"><a class="jw-table__primary" href="#">SMP-2026-1119</a></td>
+                  <td data-label="荷主">株式会社デモ精機</td>
+                  <td data-label="区間">成田 → フランクフルト</td>
+                  <td data-label="本船/便">XX6201便</td>
+                  <td data-label="ETD" class="jw-num">2026/11/24</td>
+                  <td data-label="ETA" class="jw-num">2026/11/25</td>
+                  <td data-label="状態"><span class="jw-status jw-status--pending">手配中</span></td>
+                  <td data-label="担当">田中 次郎</td>
+                </tr>
+                <tr class="is-overdue">
+                  <td class="is-code"><a class="jw-table__primary" href="#">SMP-2026-1108</a></td>
+                  <td data-label="荷主">テスト物産株式会社</td>
+                  <td data-label="区間">神戸 → 上海</td>
+                  <td data-label="本船/便">SAMPLE BRIDGE 311W</td>
+                  <td data-label="ETD" class="jw-num">2026/11/21</td>
+                  <td data-label="ETA" class="jw-num">2026/11/24</td>
+                  <td data-label="状態"><span class="jw-status jw-status--danger">遅延</span></td>
+                  <td data-label="担当">鈴木 一郎</td>
+                </tr>
+                <tr>
+                  <td class="is-code"><a class="jw-table__primary" href="#">SMP-2026-1102</a></td>
+                  <td data-label="荷主">例示食品株式会社</td>
+                  <td data-label="区間">釜山 → 博多</td>
+                  <td data-label="本船/便">SAMPLE FERRY 095E</td>
+                  <td data-label="ETD" class="jw-num">2026/11/23</td>
+                  <td data-label="ETA" class="jw-num">2026/11/24</td>
+                  <td data-label="状態"><span class="jw-status jw-status--progress">輸送中</span></td>
+                  <td data-label="担当">佐藤 花子</td>
+                </tr>
+                <tr>
+                  <td class="is-code"><a class="jw-table__primary" href="#">SMP-2026-1097</a></td>
+                  <td data-label="荷主">株式会社サンプル商事</td>
+                  <td data-label="区間">上海 → 東京</td>
+                  <td data-label="本船/便">SAMPLE PIONEER 041W</td>
+                  <td data-label="ETD" class="jw-num">2026/11/19</td>
+                  <td data-label="ETA" class="jw-num">2026/11/24</td>
+                  <td data-label="状態"><span class="jw-status jw-status--progress">通関中</span></td>
+                  <td data-label="担当">山田 太郎</td>
+                </tr>
+                <tr>
+                  <td class="is-code"><a class="jw-table__primary" href="#">SMP-2026-1093</a></td>
+                  <td data-label="荷主">見本工業株式会社</td>
+                  <td data-label="区間">ホーチミン → 横浜</td>
+                  <td data-label="本船/便">SAMPLE LOTUS 066N</td>
+                  <td data-label="ETD" class="jw-num">2026/11/14</td>
+                  <td data-label="ETA" class="jw-num">2026/11/24</td>
+                  <td data-label="状態"><span class="jw-status jw-status--done">到着済</span></td>
+                  <td data-label="担当">田中 次郎</td>
+                </tr>
+                <tr>
+                  <td class="is-code"><a class="jw-table__primary" href="#">SMP-2026-1088</a></td>
+                  <td data-label="荷主">サンプル電機株式会社</td>
+                  <td data-label="区間">ロサンゼルス → 東京</td>
+                  <td data-label="本船/便">SAMPLE PACIFIC 029W</td>
+                  <td data-label="ETD" class="jw-num">2026/11/09</td>
+                  <td data-label="ETA" class="jw-num">2026/11/24</td>
+                  <td data-label="状態"><span class="jw-status jw-status--done">到着済</span></td>
+                  <td data-label="担当">佐藤 花子</td>
+                </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <nav class="jw-bottom-nav" aria-label="主要メニュー">
+    <a class="jw-bottom-nav__item" href="#" aria-current="page"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>ホーム</a>
+    <a class="jw-bottom-nav__item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg>案件</a>
+    <a class="jw-bottom-nav__item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h6"/></svg>書類</a>
+    <a class="jw-bottom-nav__item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/></svg>請求</a>
+    <a class="jw-bottom-nav__item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>その他</a>
+  </nav>
+</div>
+
+</body>
+</html>

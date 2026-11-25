@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="ja" data-jw-profile="hr" data-jw-density="standard">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>設定 | サンプル勤怠</title>
+  <script src="../demo.js"></script>
+  <!-- Demo only: production self-hosts Noto Sans + Noto Sans JP (references/typography.md). --><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../../assets/tokens.css">
+  <link rel="stylesheet" href="../../assets/components.css">
+  <style>
+    /* Header: the user name gives way on phones; the avatar button still opens the account menu. */
+    .ex-user { font-size: var(--jw-font-size-label); font-weight: var(--jw-font-weight-medium); }
+    @media (max-width: 767.98px) { .ex-user { display: none; } }
+
+    /* Content column: readable row length, anchors clear the sticky header. */
+    .ex-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--jw-size-section-gap); }
+    .ex-content { max-width: var(--jw-size-form-max); }
+    .ex-content .jw-card { scroll-margin-top: calc(var(--jw-size-header) + var(--jw-space-4)); }
+
+    .ex-profile { display: flex; align-items: flex-start; gap: var(--jw-space-5); }
+    .ex-profile .jw-dl { flex: 1; align-self: stretch; min-width: 0; }
+
+    /* Controls in a row share one width, so their edges line up down the card. */
+    .jw-setting-row__control :is(.jw-input, .jw-select) { width: 11em; }
+    .ex-notify { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16em), 1fr)); align-items: start; gap: var(--jw-space-6); }
+    .ex-danger { border-color: var(--jw-color-danger); }
+
+    /* The toast is fixed at the bottom: the page keeps that band free, so it never covers the last control. */
+    .jw-page { padding-bottom: calc(var(--jw-space-16) + var(--jw-space-4)); }
+    @media (max-width: 767.98px) { .jw-page { padding-bottom: calc(var(--jw-size-bottom-nav) + env(safe-area-inset-bottom) + var(--jw-space-16) + var(--jw-space-4)); } }
+    .ex-toast { align-items: center; } /* one line of text beside a close button */
+    .ex-toast__text { flex: 1; }
+    .ex-toast__close { margin: calc(var(--jw-space-2) * -1) calc(var(--jw-space-2) * -1) calc(var(--jw-space-2) * -1) 0; }
+
+    @media (max-width: 559.98px) {
+      .ex-profile { flex-direction: column; }
+      .jw-setting-row__control :is(.jw-input, .jw-select) { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+<a class="jw-skip" href="#main">本文へ移動</a>
+<div class="jw-app">
+  <nav class="jw-sidebar" aria-label="メインメニュー">
+    <div class="jw-sidebar__brand"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="jw-sidebar__brand-name">サンプル勤怠</span></div>
+    <div class="jw-sidebar__nav">
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span class="jw-nav-item__label">ホーム</span></a>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="jw-nav-item__label">打刻</span></a>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg><span class="jw-nav-item__label">勤怠一覧</span></a>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 13l2 2 4-4"/></svg><span class="jw-nav-item__label">申請・承認</span><span class="jw-nav-item__count">4</span></a>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span class="jw-nav-item__label">シフト管理</span></a>
+      <p class="jw-sidebar__group">管理</p>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5a4.5 4.5 0 0 1 4.5 4.5"/></svg><span class="jw-nav-item__label">従業員</span></a>
+      <a class="jw-nav-item" href="#" aria-current="page"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="jw-nav-item__label">設定</span></a>
+    </div>
+    <div class="jw-sidebar__footer">
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span class="jw-nav-item__label">ログアウト</span></a>
+    </div>
+  </nav>
+
+  <header class="jw-header">
+    <p class="jw-header__title">株式会社サンプル商事</p>
+    <div class="jw-header__actions">
+      <button class="jw-icon-btn" type="button" aria-label="お知らせ（未読3件）"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
+      <span class="ex-user jw-nowrap">山田 太郎</span>
+      <button class="jw-icon-btn" type="button" aria-label="アカウントメニュー" aria-haspopup="menu"><span class="jw-avatar" aria-hidden="true">山</span></button>
+    </div>
+  </header>
+
+  <main class="jw-main" id="main">
+    <div class="jw-page">
+      <div class="jw-page-header">
+        <div>
+          <h1 class="jw-page-header__title">設定</h1>
+          <p class="jw-page-header__desc">プロフィールと、勤怠の集計ルール・通知を管理します。</p>
+        </div>
+      </div>
+
+      <div class="jw-settings">
+        <nav class="jw-settings__nav" aria-label="設定の項目">
+          <a class="jw-nav-item" href="#profile" aria-current="true">プロフィール</a>
+          <a class="jw-nav-item" href="#work-hours">勤務時間</a>
+          <a class="jw-nav-item" href="#closing">集計・締め</a>
+          <a class="jw-nav-item" href="#notify">通知</a>
+          <a class="jw-nav-item" href="#data">データの削除</a>
+        </nav>
+
+        <div class="ex-stack ex-content">
+          <section class="jw-card" id="profile" aria-labelledby="profile-title">
+            <div class="jw-card__header">
+              <h2 class="jw-card__title" id="profile-title">プロフィール</h2>
+              <a class="jw-btn jw-btn--sm" href="#"><svg class="jw-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>編集</a>
+            </div>
+            <div class="jw-card__body ex-profile">
+              <span class="jw-avatar jw-avatar--lg" aria-hidden="true">山</span>
+              <dl class="jw-dl">
+                <dt>氏名</dt><dd>山田 太郎</dd>
+                <dt>フリガナ</dt><dd>ヤマダ タロウ</dd>
+                <dt>部署</dt><dd>人事総務部</dd>
+                <dt>メール</dt><dd>sample@example.co.jp</dd>
+              </dl>
+            </div>
+          </section>
+
+          <form class="ex-stack" action="#" onsubmit="return false">
+            <section class="jw-card" id="work-hours" aria-labelledby="work-hours-title">
+              <div class="jw-card__header"><h2 class="jw-card__title" id="work-hours-title">勤務時間</h2></div>
+            <div class="jw-setting-row">
+              <label class="jw-setting-row__label" for="start-time">始業時刻</label>
+              <p class="jw-setting-row__desc" id="start-time-desc">所定労働時間の開始時刻です（24時間表記）。</p>
+              <div class="jw-setting-row__control"><input class="jw-input jw-num" type="text" inputmode="numeric" id="start-time" value="09:00" placeholder="09:00" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" autocomplete="off" aria-describedby="start-time-desc"></div>
+            </div>
+            <div class="jw-setting-row">
+              <label class="jw-setting-row__label" for="end-time">終業時刻</label>
+              <p class="jw-setting-row__desc" id="end-time-desc">この時刻以降の勤務を残業として集計します。</p>
+              <div class="jw-setting-row__control"><input class="jw-input jw-num" type="text" inputmode="numeric" id="end-time" value="18:00" placeholder="18:00" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" autocomplete="off" aria-describedby="end-time-desc"></div>
+            </div>
+            <div class="jw-setting-row">
+              <label class="jw-setting-row__label" for="break">休憩時間</label>
+              <p class="jw-setting-row__desc" id="break-desc">所定労働時間から自動で差し引きます。</p>
+              <div class="jw-setting-row__control"><select class="jw-select" id="break" aria-describedby="break-desc"><option>45分</option><option selected>60分</option><option>90分</option></select></div>
+            </div>
+            <label class="jw-setting-row" for="flex">
+              <span class="jw-setting-row__label" id="flex-label">フレックスタイム制</span>
+              <span class="jw-setting-row__desc" id="flex-desc">コアタイム（11:00〜15:00）以外の出退勤時刻を従業員が選べます。</span>
+              <span class="jw-setting-row__control"><input class="jw-switch" type="checkbox" role="switch" id="flex" aria-labelledby="flex-label" aria-describedby="flex-desc"></span>
+            </label>
+            </section>
+
+            <section class="jw-card" id="closing" aria-labelledby="closing-title">
+              <div class="jw-card__header"><h2 class="jw-card__title" id="closing-title">集計・締め</h2></div>
+            <div class="jw-setting-row">
+              <label class="jw-setting-row__label" for="closing-day">締め日</label>
+              <p class="jw-setting-row__desc" id="closing-day-desc">月次の勤怠を締める日です。締め後の修正には承認が必要です。</p>
+              <div class="jw-setting-row__control"><select class="jw-select" id="closing-day" aria-describedby="closing-day-desc"><option>10日</option><option>15日</option><option>20日</option><option>25日</option><option selected>末日</option></select></div>
+            </div>
+            <div class="jw-setting-row">
+              <label class="jw-setting-row__label" for="rounding">丸め単位</label>
+              <p class="jw-setting-row__desc" id="rounding-desc">出勤・退勤の打刻を、この単位で丸めて集計します。</p>
+              <div class="jw-setting-row__control"><select class="jw-select" id="rounding" aria-describedby="rounding-desc"><option>1分</option><option>5分</option><option>10分</option><option selected>15分</option><option>30分</option></select></div>
+            </div>
+            <label class="jw-setting-row" for="overtime-request">
+              <span class="jw-setting-row__label" id="overtime-request-label">残業の事前申請</span>
+              <span class="jw-setting-row__desc" id="overtime-request-desc">申請のない残業は、上長が承認するまで集計に含めません。</span>
+              <span class="jw-setting-row__control"><input class="jw-switch" type="checkbox" role="switch" id="overtime-request" aria-labelledby="overtime-request-label" aria-describedby="overtime-request-desc" checked></span>
+            </label>
+            <label class="jw-setting-row" for="fix-approval">
+              <span class="jw-setting-row__label" id="fix-approval-label">打刻修正の承認</span>
+              <span class="jw-setting-row__desc" id="fix-approval-desc">従業員による打刻の修正に、上長の承認を必須にします。</span>
+              <span class="jw-setting-row__control"><input class="jw-switch" type="checkbox" role="switch" id="fix-approval" aria-labelledby="fix-approval-label" aria-describedby="fix-approval-desc" checked></span>
+            </label>
+            </section>
+
+            <section class="jw-card" id="notify" aria-labelledby="notify-title">
+              <div class="jw-card__header"><h2 class="jw-card__title" id="notify-title">通知</h2></div>
+              <div class="jw-card__body ex-notify">
+                <fieldset class="jw-field">
+                  <legend class="jw-label">通知する内容</legend>
+                  <div class="jw-check-group jw-check-group--grid">
+                    <label class="jw-check"><input type="checkbox" checked>打刻漏れがあったとき</label>
+                    <label class="jw-check"><input type="checkbox" checked>残業が月36時間に近づいたとき</label>
+                    <label class="jw-check"><input type="checkbox" checked>申請が承認・差し戻しされたとき</label>
+                    <label class="jw-check"><input type="checkbox">締め日の3日前</label>
+                  </div>
+                </fieldset>
+                <fieldset class="jw-field">
+                  <legend class="jw-label">通知の方法</legend>
+                  <div class="jw-check-group jw-check-group--grid">
+                    <label class="jw-check"><input type="checkbox" checked>メール</label>
+                    <label class="jw-check"><input type="checkbox" checked>アプリ内のお知らせ</label>
+                  </div>
+                </fieldset>
+              </div>
+            </section>
+
+            <div class="jw-form-actions">
+              <button class="jw-btn" type="button">キャンセル</button>
+              <button class="jw-btn jw-btn--primary" type="submit">変更を保存</button>
+            </div>
+          </form>
+
+          <section class="jw-card ex-danger" id="data" aria-labelledby="data-title">
+            <div class="jw-card__header"><h2 class="jw-card__title" id="data-title">データの削除</h2></div>
+            <div class="jw-setting-row">
+              <p class="jw-setting-row__label">勤怠データをすべて削除</p>
+              <p class="jw-setting-row__desc">全従業員の打刻と申請の記録を削除します。削除したデータは元に戻せません。</p>
+              <div class="jw-setting-row__control"><button class="jw-btn jw-btn--danger" type="button">データを削除</button></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <nav class="jw-bottom-nav" aria-label="主要メニュー">
+    <a class="jw-bottom-nav__item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>ホーム</a>
+    <a class="jw-bottom-nav__item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>打刻</a>
+    <a class="jw-bottom-nav__item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>勤怠</a>
+    <a class="jw-bottom-nav__item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 13l2 2 4-4"/></svg>申請</a>
+    <a class="jw-bottom-nav__item" href="#" aria-current="page"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>その他</a>
+  </nav>
+</div>
+<!-- Shown statically for the demo. In production it appears after saving and leaves by itself after about 5 seconds. -->
+<div class="jw-toast-region" role="status">
+  <div class="jw-toast ex-toast">
+    <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>
+    <p class="ex-toast__text">設定を保存しました。</p>
+    <button class="jw-icon-btn ex-toast__close" type="button" aria-label="通知を閉じる" onclick="this.closest('.jw-toast').remove()"><svg class="jw-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
+  </div>
+</div>
+<script>
+  // Demo only: marks the section link that was last used.
+  const links = document.querySelectorAll('.jw-settings__nav a');
+  links.forEach((a) => a.addEventListener('click', () => links.forEach((x) => (x === a ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current')))));
+</script>
+</body>
+</html>

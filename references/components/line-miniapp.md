@@ -1,0 +1,32 @@
+# LINE Mini App layouts
+
+Sizes are at standard density, and a size without a token name is a literal in `assets/components.css`. *Implementation* gives the `jw-` classes first, then the same result with shadcn/ui + Tailwind and with Ant Design 5 through `assets/theme.ts`.
+
+Reference: Hikari's booking flow: three steps (メニュー → 日時 → 確認), a sticky bar that shows the choice and one button named after the next action, slots that stay visible with a reason when unavailable, login deferred to the confirm step with the draft kept, and a completion screen that says "request", not "confirmed" (`HK:src/components/salon/booking-view.tsx:83-93,135,299-325,470,543-564`); CarCare's public booking for 必須 / 任意 badges and the review step (`CC:web/src/pages/PublicBookingPage.tsx:253-267`). Changed: no phone-frame mock-up on desktop (`HK:src/app/salon-ui.css:47-79`), no blurred header, nothing under 12px (HK's flow has 7px and 8px text), and one radius where HK mixes three.
+
+- **Anatomy.** `jw-miniapp` column > `jw-miniapp__header` (back button, `jw-miniapp__title`, empty third cell) → `jw-miniapp__body`: `jw-stepper`, then one question per step → `jw-sticky-cta` (`__summary` with the selection and `__total`, then one primary button). Step parts: `jw-option` radio cards (name, meta, price), `jw-day-strip` of `jw-day`, `jw-slot-grid` of `jw-slot`, review as `jw-dl`, completion as a 24px title, a `jw-dl` ticket and stacked actions.
+- **Spacing and size.** Column max `--jw-size-miniapp-max` (480px), centred; with `data-jw-platform="line"` controls are 48px, the gutter 16px and body text 16px. Header grid 44px, 1fr, 44px with the top safe-area inset and 44px buttons. Option min-height 64px, radius `--jw-radius-lg`. Day cell at least 52 × 60px; inside the body the day strip bleeds to both screen edges so it reads as scrollable. Slot grid `repeat(auto-fill, minmax(104px, 1fr))` with 8px gaps, three per row on a 360–430px phone as in HK's flow; slot height `--jw-size-tap-min` (44px). CTA padding 12px plus the bottom safe-area inset.
+- **Typography.** Title `--jw-font-size-title` (20px) bold; step labels 12px; option name and price 16px semibold, meta 13px; slot time 14px tabular; total `--jw-font-size-heading` (18px) bold with `（目安）` when it is an estimate.
+- **States.** Stepper: `is-done`, `aria-current="step"`. Option: checked → accent border and accent-soft fill. Day and slot: `aria-pressed="true"` → `--jw-color-action` fill; `disabled` → muted, slot time struck through; a day's weekday is coloured by `is-sat`, `is-sun` and `is-holiday`. While availability loads every slot is disabled so the grid keeps its shape (`HK:src/components/salon/booking-view.tsx:451-452`). The CTA is inactive until the step is valid, and its label names what is missing: `メニューを選択` → `日時を選択` → `次へ進む` → `予約リクエストを送信`; set `aria-disabled="true"` rather than `disabled`, so a screen reader can still reach the label. When slots are unavailable for different reasons, each states its own in a second 12px line, `jw-slot__note` (`残り1枠`, `満席`, `営業時間外`): the time of a disabled slot is struck through, the note is not. When there is one reason, a legend above the grid is enough, as in `examples/mobile/`. A closed or full day carries a `jw-day__note` (`休`, `満`). Without a back button on the first step the title keeps the middle column.
+- **Behaviour.** Browse first: menus and slots load without login, and the confirm step asks for it with the draft saved (`HK:src/components/salon/booking-view.tsx:39-53`). The app also works outside LINE (`HK:src/lib/line-add-friend.ts:8-20`). LINE green (`--jw-color-line`) appears only on `jw-btn--line` for LINE's own actions. Submit once: `aria-busy` plus an idempotency key (`HK:src/components/salon/salon-provider.tsx:344-351`). If a chosen slot disappears, return to the time step and say why.
+- **Responsive.** Designed at 360–430px; wider screens show the same column centred on the canvas, with a 1px border on each side from 640px. Fixed chrome is the header and the CTA only: HK's header, footer and tab bar take 228 of 844px and leave two slot rows, none at 360 × 740 (`HK:07-miniapp-booking-datetime-small.png`).
+- **Accessibility.** `<ol class="jw-stepper" aria-label="予約ステップ 2 / 3">`; options are native radios inside `<label class="jw-option">`; day and slot buttons carry `aria-pressed` (HK's date chips do not) and a full `aria-label`; errors are `role="alert"` above the CTA; pinch zoom stays enabled.
+- **Implementation.** Classes `jw-miniapp`, `jw-miniapp__header`, `__title`, `__body`, `jw-stepper`, `jw-option`, `jw-day-strip`, `jw-day`, `jw-slot-grid`, `jw-slot`, `jw-slot__note`, `jw-sticky-cta`, `jw-btn--line`.
+  ```html
+  <div class="jw-miniapp">
+    <header class="jw-miniapp__header"><button class="jw-icon-btn" aria-label="戻る">…</button><h1 class="jw-miniapp__title">ご予約</h1><span></span></header>
+    <main class="jw-miniapp__body">
+      <ol class="jw-stepper" aria-label="予約ステップ 2 / 3"><li class="is-done">メニュー</li><li aria-current="step">日時</li><li>確認</li></ol>
+      <div class="jw-slot-grid" role="group" aria-label="11月24日(火)の空き時間">
+        <button class="jw-slot" aria-pressed="true">10:00</button><button class="jw-slot" disabled>10:30<span class="jw-slot__note">満席</span></button></div>
+    </main>
+    <div class="jw-sticky-cta"><div class="jw-sticky-cta__summary"><span class="jw-truncate">ジェルネイル</span><span class="jw-sticky-cta__total">¥6,600〜</span></div>
+      <button class="jw-btn jw-btn--primary jw-btn--lg jw-btn--block">次へ進む</button></div>
+  </div>
+  ```
+  - shadcn/ui + Tailwind: `mx-auto max-w-miniapp min-h-dvh flex flex-col`; `RadioGroup` items as cards `rounded-lg border border-line p-4`; slots `ToggleGroup` in `grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-2` with `min-h-tap`.
+  - Ant Design: `antdTheme(profile)` with the `line-miniapp` overrides merged by hand (48px controls); `Steps size="small"`, `Radio.Group` cards, a plain button grid for slots.
+- **Common mistakes.**
+  - Split labels: `プラン・オプ` / `ション` in a four-step stepper on every step (`CC:32-booking-step1-datetime-mobile.png`). Three or four steps with labels of up to four characters.
+  - A value that collapses into a vertical stack because the text beside it takes the row: `1` over `回` (`HK:08-miniapp-booking-confirm-mobile.png`). Put `jw-nowrap` on values.
+  - A safe-area rule overridden by a later, more specific one (`HK:src/app/globals.css:985`, `HK:src/app/salon-ui.css:80-86`), and LINE green used as the brand colour.

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ja" data-jw-profile="beauty" data-jw-platform="line">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>予約内容の確認 | サンプルネイル 表参道店</title>
+<script src="../demo.js"></script>
+<link rel="stylesheet" href="../../assets/tokens.css">
+<link rel="stylesheet" href="../../assets/components.css">
+<!-- Demo only: production self-hosts Noto Sans + Noto Sans JP (references/typography.md). --><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap">
+<style>
+/* Page layout only. Every value is a token. */
+.ex-form { display: contents; }                                                /* the form adds no box: its sections stay direct children of the body column */
+.ex-section { display: grid; gap: var(--jw-space-3); }
+.ex-section__title { font-size: var(--jw-font-size-label); font-weight: var(--jw-font-weight-bold); }
+.ex-dl-card { padding: var(--jw-space-1) var(--jw-space-4); }                  /* with the 12px row padding of jw-dl this gives 16px on every side */
+.ex-policy { display: grid; gap: var(--jw-space-2); font-size: var(--jw-font-size-label); }
+.ex-policy ul { padding-left: var(--jw-space-5); }
+.ex-demo { display: grid; gap: var(--jw-space-3); padding-top: var(--jw-space-4); border-top: 1px solid var(--jw-color-border-strong); font-size: var(--jw-font-size-label); }
+.ex-demo__label { font-size: var(--jw-font-size-caption); font-weight: var(--jw-font-weight-medium); color: var(--jw-color-text-muted); }
+</style>
+</head>
+<body>
+<div class="jw-miniapp">
+  <header class="jw-miniapp__header">
+    <a class="jw-icon-btn" href="index.html" aria-label="日時選択に戻る">
+      <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </a>
+    <h1 class="jw-miniapp__title">予約内容の確認</h1>
+    <button class="jw-icon-btn" type="button" aria-label="予約をやめて閉じる">
+      <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </header>
+
+  <main class="jw-miniapp__body">
+    <ol class="jw-stepper" aria-label="ご予約の手順">
+      <li class="is-done">
+        <svg class="jw-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        メニュー<span class="jw-sr-only">（選択済み）</span>
+      </li>
+      <li class="is-done">
+        <svg class="jw-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        日時<span class="jw-sr-only">（選択済み）</span>
+      </li>
+      <li aria-current="step">確認</li>
+    </ol>
+
+    <form class="ex-form" id="booking-form" action="#" method="post">
+      <section class="ex-section" aria-labelledby="summary-title">
+        <h2 class="ex-section__title" id="summary-title">ご予約内容</h2>
+        <div class="jw-card ex-dl-card">
+          <dl class="jw-dl">
+            <dt>店舗</dt><dd>サンプルネイル 表参道店</dd>
+            <dt>日時</dt><dd class="jw-num">11月28日(土) 14:00〜15:00</dd>
+            <dt>メニュー</dt><dd>ジェルネイル ワンカラー</dd>
+            <dt>所要時間</dt><dd class="jw-num">60分</dd>
+            <dt>料金</dt><dd class="jw-num">¥6,600（税込）</dd>
+            <dt>ご来店者</dt><dd>山田 花子 様</dd>
+          </dl>
+        </div>
+      </section>
+
+      <div class="jw-field">
+        <label class="jw-label" for="notes">ご要望<span class="jw-optional">任意</span></label>
+        <textarea class="jw-textarea" id="notes" name="notes" rows="3" maxlength="200" aria-describedby="notes-help"></textarea>
+        <p class="jw-help jw-keep" id="notes-help">ご希望のデザインや、<wbr>当日のご相談などを<wbr>ご記入ください<wbr>（200文字以内）。</p>
+      </div>
+
+      <section class="ex-section" aria-labelledby="policy-title">
+        <h2 class="ex-section__title" id="policy-title">キャンセルポリシー</h2>
+        <div class="ex-policy">
+          <ul>
+            <li>前日の18:00まで：無料</li>
+            <li>当日のキャンセル：料金の50%</li>
+            <li>ご連絡のないキャンセル：料金の100%</li>
+          </ul>
+          <p class="jw-keep">変更・キャンセルは、<wbr>LINEのトークで<wbr>ご連絡ください。</p>
+        </div>
+      </section>
+
+      <div class="jw-alert" role="note">
+        <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg>
+        <p class="jw-keep">ご予約は<wbr>リクエスト受付です。<wbr>サロンからの<wbr>確定連絡をもって<wbr>ご予約成立と<wbr>なります。</p>
+      </div>
+    </form>
+
+    <!-- Demo block, not part of the page: what the sticky bar shows before LINE login. LINE green is used only on this LINE-owned button. -->
+    <section class="ex-demo" aria-labelledby="demo-login-label">
+      <h2 class="ex-demo__label jw-keep" id="demo-login-label">未ログイン時の表示<wbr>（画面下部のボタンが<wbr>この内容に替わります）</h2>
+      <p class="jw-keep">ご予約のリクエストには<wbr>LINEログインが<wbr>必要です。<wbr>ここまでの入力内容は、<wbr>ログイン後も<wbr>そのまま残ります。</p>
+      <button class="jw-btn jw-btn--line jw-btn--lg jw-btn--block" type="button">LINEでログイン</button>
+    </section>
+  </main>
+
+  <footer class="jw-sticky-cta">
+    <p class="jw-sticky-cta__summary">
+      <span>料金（税込）</span>
+      <span class="jw-sticky-cta__total">¥6,600</span>
+    </p>
+    <button class="jw-btn jw-btn--primary jw-btn--lg jw-btn--block" type="submit" form="booking-form">予約をリクエストする</button>
+  </footer>
+</div>
+</body>
+</html>

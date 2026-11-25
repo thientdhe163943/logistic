@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ja" data-jw-profile="enterprise">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>取引先の新規登録 | サンプル業務管理</title>
+<script src="../demo.js"></script>
+<link rel="stylesheet" href="../../assets/tokens.css">
+<link rel="stylesheet" href="../../assets/components.css">
+<!-- Demo only: production self-hosts Noto Sans + Noto Sans JP (references/typography.md). --><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap">
+<style>
+/* Page layout only. Every value is a token. */
+.ex-form__card { display: grid; gap: var(--jw-space-8); padding: var(--jw-space-6); } /* the one card on the page; the error summary sits above it, not inside */
+.ex-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--jw-space-4); } /* 姓・名 stay side by side on phones */
+.ex-error-list { padding-left: var(--jw-space-5); }
+.ex-error-list a { display: inline-flex; align-items: center; min-height: var(--jw-space-6); color: var(--jw-color-danger); } /* a link that stands alone: 24px target, 44px on touch */
+@media (max-width: 767.98px) { .ex-form__card { padding: var(--jw-space-4); gap: var(--jw-space-6); } }
+@media (pointer: coarse) { .ex-error-list a { min-height: var(--jw-size-tap-min); } }
+</style>
+</head>
+<body>
+<a class="jw-skip" href="#main">本文へ移動</a>
+
+<div class="jw-app">
+  <aside class="jw-sidebar">
+    <div class="jw-sidebar__brand">
+      <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 15l3-4 2.5 2.5L16 9"/></svg>
+      <span class="jw-sidebar__brand-name">サンプル業務管理</span>
+    </div>
+    <nav class="jw-sidebar__nav" aria-label="メインメニュー">
+      <a class="jw-nav-item" href="#">
+        <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+        <span class="jw-nav-item__label">ダッシュボード</span>
+      </a>
+      <a class="jw-nav-item" href="#">
+        <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/></svg>
+        <span class="jw-nav-item__label">受注</span>
+      </a>
+      <a class="jw-nav-item" href="#">
+        <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
+        <span class="jw-nav-item__label">請求</span>
+      </a>
+      <a class="jw-nav-item" href="#" aria-current="page">
+        <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 10h4a1 1 0 0 1 1 1v10M2 21h20M8 8h3M8 12h3M8 16h3"/></svg>
+        <span class="jw-nav-item__label">取引先</span>
+      </a>
+      <a class="jw-nav-item" href="#">
+        <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
+        <span class="jw-nav-item__label">商品</span>
+      </a>
+      <a class="jw-nav-item" href="#">
+        <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        <span class="jw-nav-item__label">レポート</span>
+      </a>
+      <div class="jw-sidebar__group">管理</div>
+      <a class="jw-nav-item" href="#">
+        <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.5a6.5 6.5 0 0 1 3 5.5"/></svg>
+        <span class="jw-nav-item__label">ユーザー</span>
+      </a>
+      <a class="jw-nav-item" href="#">
+        <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg>
+        <span class="jw-nav-item__label">設定</span>
+      </a>
+    </nav>
+  </aside>
+
+  <header class="jw-header">
+    <p class="jw-header__title">取引先管理</p>
+    <div class="jw-header__actions">
+      <button class="jw-icon-btn" type="button" aria-label="お知らせ">
+        <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg>
+      </button>
+      <button class="jw-icon-btn" type="button" aria-label="アカウントメニュー（佐藤 花子）">
+        <span class="jw-avatar" aria-hidden="true">佐</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="jw-main" id="main">
+    <div class="jw-page">
+      <div>
+        <nav aria-label="パンくずリスト">
+          <ol class="jw-breadcrumb">
+            <li><a href="#">ホーム</a></li>
+            <li><a href="#">取引先</a></li>
+            <li aria-current="page">新規登録</li>
+          </ol>
+        </nav>
+        <div class="jw-page-header">
+          <div>
+            <h1 class="jw-page-header__title" id="page-title">取引先の新規登録</h1>
+            <p class="jw-page-header__desc">「必須」と表示された項目は、すべて入力してください。</p>
+          </div>
+        </div>
+      </div>
+
+      <form class="jw-form" action="#" method="post" novalidate aria-labelledby="page-title">
+        <!-- Error summary: on a failed submit, move focus here (tabindex="-1"); each link jumps to its field. -->
+        <div class="jw-alert jw-alert--danger" role="alert" tabindex="-1">
+          <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V13M12 16.5v.01"/></svg>
+          <div>
+            <p class="jw-alert__title">入力内容に誤りが1件あります</p>
+            <ul class="ex-error-list">
+              <li><a class="jw-keep" href="#corporate-number">法人番号は<wbr>13桁の半角数字で<wbr>入力してください</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="jw-card ex-form__card">
+          <fieldset class="jw-fieldset">
+            <legend>基本情報</legend>
+            <div class="jw-form-grid">
+              <div class="jw-field is-full">
+                <label class="jw-label" for="company-name">会社名<span class="jw-required">必須</span></label>
+                <input class="jw-input" id="company-name" name="companyName" type="text" autocomplete="organization" required value="株式会社サンプル商事">
+              </div>
+              <div class="jw-field is-full">
+                <label class="jw-label" for="company-kana">フリガナ<span class="jw-required">必須</span></label>
+                <input class="jw-input" id="company-kana" name="companyKana" type="text" autocomplete="off" required value="カブシキガイシャサンプルショウジ">
+              </div>
+              <div class="jw-field">
+                <label class="jw-label" for="corporate-number">法人番号<span class="jw-optional">任意</span></label>
+                <input class="jw-input jw-input--mono" id="corporate-number" name="corporateNumber" type="text" inputmode="numeric" autocomplete="off" maxlength="13" pattern="[0-9]{13}" value="123456789012" aria-invalid="true" aria-describedby="corporate-number-error corporate-number-help">
+                <p class="jw-error" id="corporate-number-error">
+                  <svg class="jw-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V13M12 16.5v.01"/></svg>
+                  13桁の半角数字で入力してください（現在12桁）。
+                </p>
+                <p class="jw-help" id="corporate-number-help">国税庁から指定された13桁の番号です。</p>
+              </div>
+              <fieldset class="jw-field">
+                <legend class="jw-label">取引区分<span class="jw-required">必須</span></legend>
+                <div class="jw-check-group">
+                  <label class="jw-check"><input type="checkbox" name="partnerType" value="customer" checked>得意先</label>
+                  <label class="jw-check"><input type="checkbox" name="partnerType" value="supplier">仕入先</label>
+                  <label class="jw-check"><input type="checkbox" name="partnerType" value="subcontractor">外注先</label>
+                </div>
+              </fieldset>
+            </div>
+          </fieldset>
+
+          <fieldset class="jw-fieldset">
+            <legend>所在地</legend>
+            <div class="jw-form-grid">
+              <div class="jw-field is-full">
+                <label class="jw-label" for="postal-code">郵便番号<span class="jw-required">必須</span></label>
+                <div class="jw-input-group">
+                  <span class="jw-input-group__unit" aria-hidden="true">〒</span>
+                  <input class="jw-input jw-input--zip jw-num" id="postal-code" name="postalCode" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="8" required value="100-0001">
+                  <button class="jw-btn" type="button">住所検索</button>
+                </div>
+              </div>
+              <div class="jw-field">
+                <label class="jw-label" for="prefecture">都道府県<span class="jw-required">必須</span></label>
+                <select class="jw-select" id="prefecture" name="prefecture" autocomplete="address-level1" required>
+                  <option value="">選択してください</option>
+                  <option>北海道</option><option>青森県</option><option>岩手県</option><option>宮城県</option><option>秋田県</option><option>山形県</option><option>福島県</option>
+                  <option>茨城県</option><option>栃木県</option><option>群馬県</option><option>埼玉県</option><option>千葉県</option><option selected>東京都</option><option>神奈川県</option>
+                  <option>新潟県</option><option>富山県</option><option>石川県</option><option>福井県</option><option>山梨県</option><option>長野県</option>
+                  <option>岐阜県</option><option>静岡県</option><option>愛知県</option><option>三重県</option>
+                  <option>滋賀県</option><option>京都府</option><option>大阪府</option><option>兵庫県</option><option>奈良県</option><option>和歌山県</option>
+                  <option>鳥取県</option><option>島根県</option><option>岡山県</option><option>広島県</option><option>山口県</option>
+                  <option>徳島県</option><option>香川県</option><option>愛媛県</option><option>高知県</option>
+                  <option>福岡県</option><option>佐賀県</option><option>長崎県</option><option>熊本県</option><option>大分県</option><option>宮崎県</option><option>鹿児島県</option><option>沖縄県</option>
+                </select>
+              </div>
+              <div class="jw-field">
+                <label class="jw-label" for="city">市区町村<span class="jw-required">必須</span></label>
+                <input class="jw-input" id="city" name="city" type="text" autocomplete="address-level2" required value="千代田区千代田">
+              </div>
+              <div class="jw-field">
+                <label class="jw-label" for="street">番地<span class="jw-required">必須</span></label>
+                <input class="jw-input" id="street" name="street" type="text" autocomplete="address-line1" required value="1-2-3">
+              </div>
+              <div class="jw-field">
+                <label class="jw-label" for="building">建物名・部屋番号<span class="jw-optional">任意</span></label>
+                <input class="jw-input" id="building" name="building" type="text" autocomplete="address-line2" value="サンプルビル 5階">
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="jw-fieldset">
+            <legend>担当者</legend>
+            <div class="jw-form-grid">
+              <div class="ex-pair is-full">
+                <div class="jw-field">
+                  <label class="jw-label" for="family-name">姓<span class="jw-required">必須</span></label>
+                  <input class="jw-input" id="family-name" name="familyName" type="text" autocomplete="family-name" required value="山田">
+                </div>
+                <div class="jw-field">
+                  <label class="jw-label" for="given-name">名<span class="jw-required">必須</span></label>
+                  <input class="jw-input" id="given-name" name="givenName" type="text" autocomplete="given-name" required value="太郎">
+                </div>
+              </div>
+              <div class="jw-field">
+                <label class="jw-label" for="tel">電話番号<span class="jw-required">必須</span></label>
+                <input class="jw-input jw-input--tel jw-num" id="tel" name="tel" type="tel" inputmode="tel" autocomplete="tel" required value="03-0000-0000">
+              </div>
+              <div class="jw-field">
+                <label class="jw-label" for="email">メールアドレス<span class="jw-required">必須</span></label>
+                <input class="jw-input" id="email" name="email" type="email" inputmode="email" autocomplete="email" required value="sample@example.co.jp" aria-describedby="email-help">
+                <p class="jw-help" id="email-help">請求書などの書類の送付先になります。</p>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="jw-fieldset">
+            <legend>取引条件</legend>
+            <div class="jw-form-grid">
+              <div class="jw-field">
+                <label class="jw-label" for="start-date">取引開始日<span class="jw-required">必須</span></label>
+                <!-- A text field in the fixed YYYY/MM/DD format: a native date input follows the browser's own locale. The button opens the product's date picker. -->
+                <div class="jw-input-group">
+                  <input class="jw-input jw-input--date jw-num" id="start-date" name="startDate" type="text" inputmode="numeric" autocomplete="off" placeholder="2026/12/01" maxlength="10" required value="2026/12/01">
+                  <button class="jw-icon-btn jw-icon-btn--bordered" type="button" aria-label="カレンダーから選択">
+                    <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="jw-field">
+                <label class="jw-label" for="credit-limit">与信限度額<span class="jw-optional">任意</span></label>
+                <div class="jw-input-group">
+                  <input class="jw-input jw-input--amount" id="credit-limit" name="creditLimit" type="text" inputmode="numeric" autocomplete="off" value="3,000,000" aria-describedby="credit-limit-unit">
+                  <span class="jw-input-group__unit" id="credit-limit-unit">円</span>
+                </div>
+              </div>
+              <fieldset class="jw-field is-full">
+                <legend class="jw-label">支払条件<span class="jw-required">必須</span></legend>
+                <div class="jw-check-group jw-check-group--grid">
+                  <label class="jw-check"><input type="radio" name="paymentTerms" value="eom-next-eom" checked>月末締め翌月末払い</label>
+                  <label class="jw-check"><input type="radio" name="paymentTerms" value="eom-next-next-10">月末締め翌々月10日払い</label>
+                  <label class="jw-check"><input type="radio" name="paymentTerms" value="20-next-eom">20日締め翌月末払い</label>
+                  <label class="jw-check"><input type="radio" name="paymentTerms" value="prepaid">都度払い（前払い）</label>
+                </div>
+              </fieldset>
+              <div class="jw-field is-full">
+                <label class="jw-label" for="notes">備考<span class="jw-optional">任意</span></label>
+                <textarea class="jw-textarea" id="notes" name="notes" rows="3"></textarea>
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="jw-form-actions">
+            <button class="jw-btn jw-btn--ghost" type="button">キャンセル</button>
+            <button class="jw-btn" type="button">下書き保存</button>
+            <button class="jw-btn jw-btn--primary" type="submit">登録する</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </main>
+</div>
+
+<nav class="jw-bottom-nav" aria-label="メインメニュー">
+  <a class="jw-bottom-nav__item" href="#">
+    <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+    ホーム
+  </a>
+  <a class="jw-bottom-nav__item" href="#">
+    <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/></svg>
+    受注
+  </a>
+  <a class="jw-bottom-nav__item" href="#">
+    <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
+    請求
+  </a>
+  <a class="jw-bottom-nav__item" href="#" aria-current="page">
+    <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 10h4a1 1 0 0 1 1 1v10M2 21h20M8 8h3M8 12h3M8 16h3"/></svg>
+    取引先
+  </a>
+  <a class="jw-bottom-nav__item" href="#">
+    <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    その他
+  </a>
+</nav>
+</body>
+</html>

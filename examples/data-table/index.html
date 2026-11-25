@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="ja" data-jw-profile="crm" data-jw-density="compact">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>顧客マスタ | サンプルCRM</title>
+  <script src="../demo.js"></script>
+  <!-- Demo only: production self-hosts Noto Sans + Noto Sans JP (references/typography.md). --><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../../assets/tokens.css">
+  <link rel="stylesheet" href="../../assets/components.css">
+  <style>
+    /* Header: the user name gives way on phones; the avatar button still opens the account menu. */
+    .ex-user { font-size: var(--jw-font-size-label); font-weight: var(--jw-font-weight-medium); }
+    @media (max-width: 767.98px) { .ex-user { display: none; } }
+
+    /* Toolbar: labelled fields on one line, actions at the end; chips and the result count on the second line. */
+    .ex-filters { align-items: flex-end; }
+    .ex-filters__search { flex: 1 1 12em; max-width: 24em; }
+    .ex-filters__actions { display: flex; gap: var(--jw-space-2); margin-left: auto; }
+    .ex-filters .jw-select { min-width: 9em; }
+    .ex-filters .jw-input { text-overflow: ellipsis; } /* the placeholder is longer than the field at tablet width */
+    .ex-chips { padding-top: 0; }
+    .ex-chips__group { display: flex; flex-wrap: wrap; gap: var(--jw-space-2); }
+    .ex-result { font-size: var(--jw-font-size-small); color: var(--jw-color-text-muted); }
+
+    /* Table: one line per cell and the wrapper scrolls sideways; only the company name may wrap. */
+    @media (min-width: 768px) {
+      .ex-table td:not(.is-primary) { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .ex-table .is-primary { min-width: 16em; } /* a long company name wraps; it is never cut */
+      .ex-table .is-num > .ex-sk { margin-left: auto; }
+    }
+
+    /* State samples below the table. */
+    .ex-demo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--jw-space-6); padding-top: var(--jw-space-6); border-top: 1px solid var(--jw-color-border-strong); }
+    .ex-demo__title { font-size: var(--jw-font-size-heading); font-weight: var(--jw-font-weight-bold); }
+    .ex-demo__block { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--jw-space-2); }
+    .ex-demo__label { font-size: var(--jw-font-size-label); font-weight: var(--jw-font-weight-semibold); color: var(--jw-color-text-secondary); }
+    .ex-sk { width: 5em; }
+    .ex-sk--box { width: 1.4em; height: 1.4em; }
+    .ex-sk--l { width: 14em; }
+    .ex-sk--m { width: 9em; margin-top: var(--jw-space-2); }
+    .ex-state { padding: var(--jw-space-4); }
+    .ex-state .jw-alert { flex-wrap: wrap; }
+    .ex-state .jw-alert > div { flex: 1 1 16em; }
+    .ex-state .jw-alert > .jw-btn { align-self: center; }
+    .ex-stage { display: grid; place-items: center; padding: var(--jw-space-8) var(--jw-space-4); border-radius: var(--jw-radius-md); background: var(--jw-color-scrim); overflow: hidden; }
+
+    @media (max-width: 767.98px) {
+      .ex-filters > .jw-field { flex: 1 1 40%; }
+      .ex-filters > .ex-filters__search, .ex-filters__actions { flex-basis: 100%; max-width: none; }
+      .ex-filters__actions > .jw-btn { flex: 1 1 0; }
+      /* Cards: the row menu sits at the top right of the card instead of on a line of its own. */
+      .ex-table[data-cards="true"] tr { position: relative; }
+      .ex-table[data-cards="true"] td.is-primary { padding-right: var(--jw-space-12); }
+      .ex-table[data-cards="true"] td.is-action { position: absolute; top: var(--jw-space-2); right: var(--jw-space-2); padding: 0; }
+      .ex-state .jw-alert > .jw-btn { margin-left: calc(var(--jw-size-icon) + var(--jw-space-3)); } /* under the text, not under the icon */
+      .ex-stage { place-items: end stretch; padding: var(--jw-space-10) 0 0; } /* phones: the dialog is a bottom sheet */
+    }
+  </style>
+</head>
+<body>
+<a class="jw-skip" href="#main">本文へ移動</a>
+<div class="jw-app">
+  <nav class="jw-sidebar" aria-label="メインメニュー">
+    <div class="jw-sidebar__brand"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5a4.5 4.5 0 0 1 4.5 4.5"/></svg><span class="jw-sidebar__brand-name">サンプルCRM</span></div>
+    <div class="jw-sidebar__nav">
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span class="jw-nav-item__label">ホーム</span></a>
+      <a class="jw-nav-item" href="#" aria-current="page"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 8h1"/><path d="M14 8h1"/><path d="M9 12h1"/><path d="M14 12h1"/><path d="M10 21v-4h4v4"/></svg><span class="jw-nav-item__label">顧客マスタ</span></a>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M3 13h18"/></svg><span class="jw-nav-item__label">商談</span><span class="jw-nav-item__count">12</span></a>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h6"/></svg><span class="jw-nav-item__label">見積書</span></a>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/></svg><span class="jw-nav-item__label">請求書</span></a>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16"/><path d="M8 16v-4"/><path d="M12 16V8"/><path d="M16 16v-6"/></svg><span class="jw-nav-item__label">レポート</span></a>
+      <p class="jw-sidebar__group">管理</p>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5a4.5 4.5 0 0 1 4.5 4.5"/></svg><span class="jw-nav-item__label">ユーザー管理</span></a>
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="jw-nav-item__label">設定</span></a>
+    </div>
+    <div class="jw-sidebar__footer">
+      <a class="jw-nav-item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span class="jw-nav-item__label">ログアウト</span></a>
+    </div>
+  </nav>
+
+  <header class="jw-header">
+    <p class="jw-header__title">サンプル機器販売 営業部</p>
+    <div class="jw-header__actions">
+      <button class="jw-icon-btn" type="button" aria-label="お知らせ（未読3件）"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
+      <span class="ex-user jw-nowrap">山田 太郎</span>
+      <button class="jw-icon-btn" type="button" aria-label="アカウントメニュー" aria-haspopup="menu"><span class="jw-avatar" aria-hidden="true">山</span></button>
+    </div>
+  </header>
+
+  <main class="jw-main" id="main">
+    <div class="jw-page">
+      <div class="jw-page-header">
+        <div>
+          <h1 class="jw-page-header__title">顧客マスタ</h1>
+          <p class="jw-page-header__desc">取引先の基本情報と取引状況を管理します。</p>
+        </div>
+      </div>
+
+      <section class="jw-card" aria-label="顧客一覧">
+        <div class="jw-toolbar ex-filters">
+          <div class="jw-field ex-filters__search">
+            <label class="jw-label" for="q">検索</label>
+            <div class="jw-search"><svg class="jw-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input class="jw-input" type="search" id="q" placeholder="会社名・フリガナ・顧客コード"></div>
+          </div>
+          <div class="jw-field">
+            <label class="jw-label" for="f-industry">業種</label>
+            <select class="jw-select" id="f-industry"><option>すべて</option><option>卸売</option><option>製造</option><option>建設</option><option>情報通信</option><option>運輸</option></select>
+          </div>
+          <div class="jw-field">
+            <label class="jw-label" for="f-owner">営業担当</label>
+            <select class="jw-select" id="f-owner"><option>すべて</option><option>山田 太郎</option><option>佐藤 花子</option><option>鈴木 一郎</option><option>田中 次郎</option></select>
+          </div>
+          <div class="ex-filters__actions">
+            <button class="jw-btn" type="button"><svg class="jw-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>CSV出力</button>
+            <a class="jw-btn jw-btn--primary" href="#"><svg class="jw-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>新規登録</a>
+          </div>
+        </div>
+        <div class="jw-toolbar ex-chips">
+          <div class="ex-chips__group" role="group" aria-label="取引状況で絞り込み">
+            <button class="jw-chip jw-num" type="button" aria-pressed="true">すべて 128</button>
+            <button class="jw-chip jw-num" type="button" aria-pressed="false">取引中 96</button>
+            <button class="jw-chip jw-num" type="button" aria-pressed="false">見込み 18</button>
+            <button class="jw-chip jw-num" type="button" aria-pressed="false">休止 11</button>
+            <button class="jw-chip jw-num" type="button" aria-pressed="false">入金遅延 3</button>
+          </div>
+          <span class="jw-toolbar__spacer"></span>
+          <p class="ex-result jw-num" role="status">該当 128件</p>
+        </div>
+
+        <div class="jw-bulkbar" id="bulk" role="group" aria-label="選択した顧客の一括操作">
+          <p><strong class="jw-num" id="bulk-count">2</strong>件を選択中</p>
+          <button class="jw-btn jw-btn--sm" type="button">営業担当を変更</button>
+          <button class="jw-btn jw-btn--sm" type="button">CSV出力</button>
+          <button class="jw-btn jw-btn--sm jw-btn--danger" type="button">削除</button>
+          <button class="jw-btn jw-btn--sm jw-btn--ghost" type="button" id="bulk-clear">選択を解除</button>
+        </div>
+
+        <div class="jw-table-wrap" role="region" aria-label="顧客一覧の表" tabindex="0">
+          <table class="jw-table ex-table" id="customers" data-cards="true">
+            <thead>
+              <tr>
+                <th scope="col" class="is-select"><label class="jw-check"><input type="checkbox" id="check-all"><span class="jw-sr-only">表示中の顧客をすべて選択</span></label></th>
+                <th scope="col" aria-sort="ascending"><button class="jw-sort" type="button">会社名<svg class="jw-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg></button></th>
+                <th scope="col">顧客コード</th>
+                <th scope="col">業種</th>
+                <th scope="col">営業担当</th>
+                <th scope="col" class="is-num" aria-sort="none"><button class="jw-sort" type="button">年間取引額<svg class="jw-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9l4-4 4 4"/><path d="M8 15l4 4 4-4"/></svg></button></th>
+                <th scope="col" class="is-num">売掛残高</th>
+                <th scope="col" aria-sort="none"><button class="jw-sort" type="button">最終取引日<svg class="jw-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9l4-4 4 4"/><path d="M8 15l4 4 4-4"/></svg></button></th>
+                <th scope="col">状態</th>
+                <th scope="col" class="is-action"><span class="jw-sr-only">操作</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="架空建設株式会社を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">架空建設株式会社</a><span class="jw-table__secondary">カクウケンセツ</span></td>
+                <td class="is-code" data-label="顧客コード">C-00042</td>
+                <td data-label="業種">建設</td>
+                <td data-label="営業担当">佐藤 花子</td>
+                <td class="is-num" data-label="年間取引額">¥38,400,000</td>
+                <td class="is-num" data-label="売掛残高">¥3,200,000</td>
+                <td class="jw-num" data-label="最終取引日">2026/11/18</td>
+                <td data-label="状態"><span class="jw-status jw-status--progress">取引中</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="架空建設株式会社の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="株式会社仮設機材を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">株式会社仮設機材</a><span class="jw-table__secondary">カセツキザイ</span></td>
+                <td class="is-code" data-label="顧客コード">C-00117</td>
+                <td data-label="業種">建設</td>
+                <td data-label="営業担当">鈴木 一郎</td>
+                <td class="is-num" data-label="年間取引額">¥9,650,000</td>
+                <td class="is-num" data-label="売掛残高">¥0</td>
+                <td class="jw-num" data-label="最終取引日">2026/10/30</td>
+                <td data-label="状態"><span class="jw-status jw-status--progress">取引中</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="株式会社仮設機材の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="仮名不動産株式会社を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">仮名不動産株式会社</a><span class="jw-table__secondary">カメイフドウサン</span></td>
+                <td class="is-code" data-label="顧客コード">C-00096</td>
+                <td data-label="業種">不動産</td>
+                <td data-label="営業担当">田中 次郎</td>
+                <td class="is-num" data-label="年間取引額">¥4,120,000</td>
+                <td class="is-num" data-label="売掛残高">¥412,000</td>
+                <td class="jw-num" data-label="最終取引日">2026/09/12</td>
+                <td data-label="状態"><span class="jw-status jw-status--warning">与信確認中</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="仮名不動産株式会社の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="true">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="株式会社サンプル商事を選択" checked></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">株式会社サンプル商事</a><span class="jw-table__secondary">サンプルショウジ</span></td>
+                <td class="is-code" data-label="顧客コード">C-00001</td>
+                <td data-label="業種">卸売</td>
+                <td data-label="営業担当">山田 太郎</td>
+                <td class="is-num" data-label="年間取引額">¥52,800,000</td>
+                <td class="is-num" data-label="売掛残高">¥1,280,000</td>
+                <td class="jw-num" data-label="最終取引日">2026/11/20</td>
+                <td data-label="状態"><span class="jw-status jw-status--progress">取引中</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="株式会社サンプル商事の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="true">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="サンプル電機株式会社を選択" checked></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">サンプル電機株式会社</a><span class="jw-table__secondary">サンプルデンキ</span></td>
+                <td class="is-code" data-label="顧客コード">C-00008</td>
+                <td data-label="業種">製造</td>
+                <td data-label="営業担当">山田 太郎</td>
+                <td class="is-num" data-label="年間取引額">¥27,300,000</td>
+                <td class="is-num" data-label="売掛残高">¥5,460,000</td>
+                <td class="jw-num" data-label="最終取引日">2026/11/21</td>
+                <td data-label="状態"><span class="jw-status jw-status--progress">取引中</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="サンプル電機株式会社の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="株式会社サンプル農園を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">株式会社サンプル農園</a><span class="jw-table__secondary">サンプルノウエン</span></td>
+                <td class="is-code" data-label="顧客コード">C-00121</td>
+                <td data-label="業種">農業</td>
+                <td data-label="営業担当">佐藤 花子</td>
+                <td class="is-num" data-label="年間取引額">—</td>
+                <td class="is-num" data-label="売掛残高">—</td>
+                <td class="jw-num" data-label="最終取引日">—</td>
+                <td data-label="状態"><span class="jw-status jw-status--pending">見込み</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="株式会社サンプル農園の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="サンプル薬品株式会社を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">サンプル薬品株式会社</a><span class="jw-table__secondary">サンプルヤクヒン</span></td>
+                <td class="is-code" data-label="顧客コード">C-00063</td>
+                <td data-label="業種">医薬品</td>
+                <td data-label="営業担当">鈴木 一郎</td>
+                <td class="is-num" data-label="年間取引額">¥18,900,000</td>
+                <td class="is-num" data-label="売掛残高">¥945,000</td>
+                <td class="jw-num" data-label="最終取引日">2026/11/11</td>
+                <td data-label="状態"><span class="jw-status jw-status--progress">取引中</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="サンプル薬品株式会社の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="試験紙業株式会社を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">試験紙業株式会社</a><span class="jw-table__secondary">シケンシギョウ</span></td>
+                <td class="is-code" data-label="顧客コード">C-00029</td>
+                <td data-label="業種">製造</td>
+                <td data-label="営業担当">田中 次郎</td>
+                <td class="is-num" data-label="年間取引額">¥6,480,000</td>
+                <td class="is-num" data-label="売掛残高">¥0</td>
+                <td class="jw-num" data-label="最終取引日">2026/06/30</td>
+                <td data-label="状態"><span class="jw-status">休止</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="試験紙業株式会社の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr class="is-overdue" aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="株式会社ダミー運輸を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">株式会社ダミー運輸</a><span class="jw-table__secondary">ダミーウンユ</span></td>
+                <td class="is-code" data-label="顧客コード">C-00054</td>
+                <td data-label="業種">運輸</td>
+                <td data-label="営業担当">佐藤 花子</td>
+                <td class="is-num" data-label="年間取引額">¥14,200,000</td>
+                <td class="is-num" data-label="売掛残高">¥2,640,000<span class="jw-table__secondary">期日から24日超過</span></td>
+                <td class="jw-num" data-label="最終取引日">2026/09/30</td>
+                <td data-label="状態"><span class="jw-status jw-status--danger">入金遅延</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="株式会社ダミー運輸の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="株式会社テスト印刷を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">株式会社テスト印刷</a><span class="jw-table__secondary">テストインサツ</span></td>
+                <td class="is-code" data-label="顧客コード">C-00077</td>
+                <td data-label="業種">印刷</td>
+                <td data-label="営業担当">山田 太郎</td>
+                <td class="is-num" data-label="年間取引額">¥3,360,000</td>
+                <td class="is-num" data-label="売掛残高">¥280,000</td>
+                <td class="jw-num" data-label="最終取引日">2026/11/05</td>
+                <td data-label="状態"><span class="jw-status jw-status--progress">取引中</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="株式会社テスト印刷の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="テスト物産株式会社を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">テスト物産株式会社</a><span class="jw-table__secondary">テストブッサン</span></td>
+                <td class="is-code" data-label="顧客コード">C-00015</td>
+                <td data-label="業種">卸売</td>
+                <td data-label="営業担当">鈴木 一郎</td>
+                <td class="is-num" data-label="年間取引額">¥41,750,000</td>
+                <td class="is-num" data-label="売掛残高">¥6,120,000</td>
+                <td class="jw-num" data-label="最終取引日">2026/11/19</td>
+                <td data-label="状態"><span class="jw-status jw-status--progress">取引中</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="テスト物産株式会社の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="株式会社デモ精機を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">株式会社デモ精機</a><span class="jw-table__secondary">デモセイキ</span></td>
+                <td class="is-code" data-label="顧客コード">C-00033</td>
+                <td data-label="業種">製造</td>
+                <td data-label="営業担当">田中 次郎</td>
+                <td class="is-num" data-label="年間取引額">¥22,600,000</td>
+                <td class="is-num" data-label="売掛残高">¥1,130,000</td>
+                <td class="jw-num" data-label="最終取引日">2026/11/14</td>
+                <td data-label="状態"><span class="jw-status jw-status--progress">取引中</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="株式会社デモ精機の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="デモ通信株式会社を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">デモ通信株式会社</a><span class="jw-table__secondary">デモツウシン</span></td>
+                <td class="is-code" data-label="顧客コード">C-00102</td>
+                <td data-label="業種">情報通信</td>
+                <td data-label="営業担当">山田 太郎</td>
+                <td class="is-num" data-label="年間取引額">¥7,920,000</td>
+                <td class="is-num" data-label="売掛残高">¥660,000</td>
+                <td class="jw-num" data-label="最終取引日">2026/10/27</td>
+                <td data-label="状態"><span class="jw-status jw-status--progress">取引中</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="デモ通信株式会社の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="株式会社ひな形設計を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">株式会社ひな形設計</a><span class="jw-table__secondary">ヒナガタセッケイ</span></td>
+                <td class="is-code" data-label="顧客コード">C-00125</td>
+                <td data-label="業種">建設</td>
+                <td data-label="営業担当">佐藤 花子</td>
+                <td class="is-num" data-label="年間取引額">—</td>
+                <td class="is-num" data-label="売掛残高">—</td>
+                <td class="jw-num" data-label="最終取引日">—</td>
+                <td data-label="状態"><span class="jw-status jw-status--pending">見込み</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="株式会社ひな形設計の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="見本工業株式会社を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">見本工業株式会社</a><span class="jw-table__secondary">ミホンコウギョウ</span></td>
+                <td class="is-code" data-label="顧客コード">C-00004</td>
+                <td data-label="業種">製造</td>
+                <td data-label="営業担当">鈴木 一郎</td>
+                <td class="is-num" data-label="年間取引額">¥63,100,000</td>
+                <td class="is-num" data-label="売掛残高">¥8,400,000</td>
+                <td class="jw-num" data-label="最終取引日">2026/11/22</td>
+                <td data-label="状態"><span class="jw-status jw-status--progress">取引中</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="見本工業株式会社の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="見本自動車販売株式会社を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">見本自動車販売株式会社</a><span class="jw-table__secondary">ミホンジドウシャハンバイ</span></td>
+                <td class="is-code" data-label="顧客コード">C-00088</td>
+                <td data-label="業種">小売</td>
+                <td data-label="営業担当">田中 次郎</td>
+                <td class="is-num" data-label="年間取引額">¥11,340,000</td>
+                <td class="is-num" data-label="売掛残高">¥0</td>
+                <td class="jw-num" data-label="最終取引日">2026/11/02</td>
+                <td data-label="状態"><span class="jw-status jw-status--progress">取引中</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="見本自動車販売株式会社の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="見本繊維株式会社を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">見本繊維株式会社</a><span class="jw-table__secondary">ミホンセンイ</span></td>
+                <td class="is-code" data-label="顧客コード">C-00071</td>
+                <td data-label="業種">製造</td>
+                <td data-label="営業担当">山田 太郎</td>
+                <td class="is-num" data-label="年間取引額">¥2,150,000</td>
+                <td class="is-num" data-label="売掛残高">¥0</td>
+                <td class="jw-num" data-label="最終取引日">2026/03/31</td>
+                <td data-label="状態"><span class="jw-status">休止</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="見本繊維株式会社の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="株式会社モデル企画を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">株式会社モデル企画</a><span class="jw-table__secondary">モデルキカク</span></td>
+                <td class="is-code" data-label="顧客コード">C-00110</td>
+                <td data-label="業種">情報通信</td>
+                <td data-label="営業担当">佐藤 花子</td>
+                <td class="is-num" data-label="年間取引額">¥5,740,000</td>
+                <td class="is-num" data-label="売掛残高">¥574,000</td>
+                <td class="jw-num" data-label="最終取引日">2026/11/09</td>
+                <td data-label="状態"><span class="jw-status jw-status--progress">取引中</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="株式会社モデル企画の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="例示食品株式会社を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">例示食品株式会社</a><span class="jw-table__secondary">レイジショクヒン</span></td>
+                <td class="is-code" data-label="顧客コード">C-00021</td>
+                <td data-label="業種">食品</td>
+                <td data-label="営業担当">鈴木 一郎</td>
+                <td class="is-num" data-label="年間取引額">¥31,200,000</td>
+                <td class="is-num" data-label="売掛残高">¥2,600,000</td>
+                <td class="jw-num" data-label="最終取引日">2026/11/17</td>
+                <td data-label="状態"><span class="jw-status jw-status--progress">取引中</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="例示食品株式会社の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+              <tr aria-selected="false">
+                <td class="is-select"><label class="jw-check"><input type="checkbox" aria-label="例題システム株式会社を選択"></label></td>
+                <td class="is-primary"><a class="jw-table__primary" href="#">例題システム株式会社</a><span class="jw-table__secondary">レイダイシステム</span></td>
+                <td class="is-code" data-label="顧客コード">C-00128</td>
+                <td data-label="業種">情報通信</td>
+                <td data-label="営業担当">田中 次郎</td>
+                <td class="is-num" data-label="年間取引額">—</td>
+                <td class="is-num" data-label="売掛残高">—</td>
+                <td class="jw-num" data-label="最終取引日">—</td>
+                <td data-label="状態"><span class="jw-status jw-status--pending">見込み</span></td>
+                <td class="is-action"><button class="jw-icon-btn" type="button" aria-label="例題システム株式会社の操作メニュー" aria-haspopup="menu"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <nav class="jw-pagination" aria-label="ページ送り">
+          <p>全128件中 1–20件</p>
+          <div class="jw-pagination__pages">
+            <button class="jw-page-btn" type="button" aria-label="前のページ" disabled><svg class="jw-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <a class="jw-page-btn" href="#" aria-current="page" aria-label="1ページ目">1</a>
+            <a class="jw-page-btn" href="#" aria-label="2ページ目">2</a>
+            <a class="jw-page-btn" href="#" aria-label="3ページ目">3</a>
+            <span aria-hidden="true">…</span>
+            <a class="jw-page-btn" href="#" aria-label="7ページ目">7</a>
+            <a class="jw-page-btn" href="#" aria-label="次のページ"><svg class="jw-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+          </div>
+        </nav>
+      </section>
+
+      <!-- Demo only: the same list card in its other states, and the delete confirmation. A real page shows one at a time. -->
+      <section class="ex-demo" aria-labelledby="demo-title">
+        <div>
+          <h2 class="ex-demo__title" id="demo-title">状態の見本</h2>
+          <p class="jw-page-header__desc">一覧カードのほかの状態と、削除の確認ダイアログです。実際の画面では、いずれか1つだけを表示します。</p>
+        </div>
+
+        <div class="ex-demo__block">
+          <h3 class="ex-demo__label">該当なし</h3>
+          <div class="jw-card">
+            <div class="jw-table-wrap">
+              <table class="jw-table ex-table" data-cards="true">
+              <thead>
+                <tr>
+                  <th scope="col" class="is-select"><span class="jw-sr-only">選択</span></th>
+                  <th scope="col">会社名</th>
+                  <th scope="col">顧客コード</th>
+                  <th scope="col">業種</th>
+                  <th scope="col">営業担当</th>
+                  <th scope="col" class="is-num">年間取引額</th>
+                  <th scope="col" class="is-num">売掛残高</th>
+                  <th scope="col">最終取引日</th>
+                  <th scope="col">状態</th>
+                  <th scope="col" class="is-action"><span class="jw-sr-only">操作</span></th>
+                </tr>
+              </thead>
+              </table>
+            </div>
+            <div class="jw-empty">
+              <p class="jw-empty__title">条件に一致する顧客が見つかりません</p>
+              <p class="jw-empty__desc">検索条件を変更して、もう一度お試しください。</p>
+              <button class="jw-btn" type="button">条件をクリア</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="ex-demo__block">
+          <h3 class="ex-demo__label">読み込み中</h3>
+          <div class="jw-card" aria-busy="true">
+            <p class="jw-sr-only" role="status">顧客一覧を読み込んでいます。</p>
+            <div class="jw-table-wrap" aria-hidden="true">
+              <table class="jw-table ex-table" data-cards="true">
+              <thead>
+                <tr>
+                  <th scope="col" class="is-select"><span class="jw-sr-only">選択</span></th>
+                  <th scope="col">会社名</th>
+                  <th scope="col">顧客コード</th>
+                  <th scope="col">業種</th>
+                  <th scope="col">営業担当</th>
+                  <th scope="col" class="is-num">年間取引額</th>
+                  <th scope="col" class="is-num">売掛残高</th>
+                  <th scope="col">最終取引日</th>
+                  <th scope="col">状態</th>
+                  <th scope="col" class="is-action"><span class="jw-sr-only">操作</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="is-select"><span class="jw-skeleton ex-sk ex-sk--box"></span></td>
+                  <td class="is-primary"><span class="jw-skeleton ex-sk ex-sk--l"></span><span class="jw-skeleton ex-sk ex-sk--m"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td class="is-num"><span class="jw-skeleton ex-sk"></span></td>
+                  <td class="is-num"><span class="jw-skeleton ex-sk"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td class="is-action"></td>
+                </tr>
+                <tr>
+                  <td class="is-select"><span class="jw-skeleton ex-sk ex-sk--box"></span></td>
+                  <td class="is-primary"><span class="jw-skeleton ex-sk ex-sk--l"></span><span class="jw-skeleton ex-sk ex-sk--m"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td class="is-num"><span class="jw-skeleton ex-sk"></span></td>
+                  <td class="is-num"><span class="jw-skeleton ex-sk"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td class="is-action"></td>
+                </tr>
+                <tr>
+                  <td class="is-select"><span class="jw-skeleton ex-sk ex-sk--box"></span></td>
+                  <td class="is-primary"><span class="jw-skeleton ex-sk ex-sk--l"></span><span class="jw-skeleton ex-sk ex-sk--m"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td class="is-num"><span class="jw-skeleton ex-sk"></span></td>
+                  <td class="is-num"><span class="jw-skeleton ex-sk"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td class="is-action"></td>
+                </tr>
+                <tr>
+                  <td class="is-select"><span class="jw-skeleton ex-sk ex-sk--box"></span></td>
+                  <td class="is-primary"><span class="jw-skeleton ex-sk ex-sk--l"></span><span class="jw-skeleton ex-sk ex-sk--m"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td class="is-num"><span class="jw-skeleton ex-sk"></span></td>
+                  <td class="is-num"><span class="jw-skeleton ex-sk"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td><span class="jw-skeleton ex-sk"></span></td>
+                  <td class="is-action"></td>
+                </tr>
+              </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="ex-demo__block">
+          <h3 class="ex-demo__label">取得エラー</h3>
+          <div class="jw-card">
+            <div class="jw-table-wrap">
+              <table class="jw-table ex-table" data-cards="true">
+              <thead>
+                <tr>
+                  <th scope="col" class="is-select"><span class="jw-sr-only">選択</span></th>
+                  <th scope="col">会社名</th>
+                  <th scope="col">顧客コード</th>
+                  <th scope="col">業種</th>
+                  <th scope="col">営業担当</th>
+                  <th scope="col" class="is-num">年間取引額</th>
+                  <th scope="col" class="is-num">売掛残高</th>
+                  <th scope="col">最終取引日</th>
+                  <th scope="col">状態</th>
+                  <th scope="col" class="is-action"><span class="jw-sr-only">操作</span></th>
+                </tr>
+              </thead>
+              </table>
+            </div>
+            <div class="ex-state">
+              <div class="jw-alert jw-alert--danger" role="alert">
+                <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+                <div>
+                  <p class="jw-alert__title">顧客一覧を取得できませんでした</p>
+                  <p>通信環境をご確認のうえ、再読み込みしてください。解決しない場合は、システム管理者へお問い合わせください。（エラーコード: E-5031）</p>
+                </div>
+                <button class="jw-btn jw-btn--sm" type="button"><svg class="jw-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>再読み込み</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ex-demo__block">
+          <h3 class="ex-demo__label">削除の確認</h3>
+          <!-- Production: the dialog sits in .jw-scrim (fixed, full screen) with aria-modal="true" and a focus trap. -->
+          <div class="ex-stage">
+            <div class="jw-dialog jw-dialog--sm" role="alertdialog" aria-labelledby="delete-title" aria-describedby="delete-desc">
+              <div class="jw-dialog__header">
+                <h4 class="jw-dialog__title" id="delete-title">顧客を削除しますか？</h4>
+              </div>
+              <div class="jw-dialog__body">
+                <p id="delete-desc">「株式会社サンプル商事」と、登録済みの連絡先 3件を削除します。削除した顧客は元に戻せません。</p>
+              </div>
+              <div class="jw-dialog__footer">
+                <button class="jw-btn" type="button">キャンセル</button>
+                <button class="jw-btn jw-btn--danger-solid" type="button">削除</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <nav class="jw-bottom-nav" aria-label="主要メニュー">
+    <a class="jw-bottom-nav__item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>ホーム</a>
+    <a class="jw-bottom-nav__item" href="#" aria-current="page"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 8h1"/><path d="M14 8h1"/><path d="M9 12h1"/><path d="M14 12h1"/><path d="M10 21v-4h4v4"/></svg>顧客</a>
+    <a class="jw-bottom-nav__item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M3 13h18"/></svg>商談</a>
+    <a class="jw-bottom-nav__item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/></svg>請求</a>
+    <a class="jw-bottom-nav__item" href="#"><svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>その他</a>
+  </nav>
+</div>
+<script>
+  // Demo only: keeps aria-selected and the bulk bar in step with the checkboxes.
+  const table = document.getElementById('customers'), all = document.getElementById('check-all'), bar = document.getElementById('bulk');
+  const boxes = [...table.querySelectorAll('tbody input[type="checkbox"]')];
+  const sync = () => {
+    const n = boxes.filter((b) => b.checked).length;
+    boxes.forEach((b) => b.closest('tr').setAttribute('aria-selected', b.checked));
+    all.checked = n === boxes.length;
+    all.indeterminate = n > 0 && n < boxes.length;
+    bar.hidden = n === 0;
+    document.getElementById('bulk-count').textContent = n;
+  };
+  table.addEventListener('change', (e) => { if (e.target === all) boxes.forEach((b) => { b.checked = all.checked; }); sync(); });
+  const clear = () => { boxes.forEach((b) => { b.checked = false; }); sync(); };
+  document.getElementById('bulk-clear').addEventListener('click', clear);
+  matchMedia('(max-width: 767.98px)').matches ? clear() : sync(); // phones have no checkboxes, so nothing starts selected there
+</script>
+</body>
+</html>

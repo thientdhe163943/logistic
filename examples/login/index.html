@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja" data-jw-profile="enterprise">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ログイン | サンプル業務管理</title>
+<script src="../demo.js"></script>
+<link rel="stylesheet" href="../../assets/tokens.css">
+<link rel="stylesheet" href="../../assets/components.css">
+<!-- Demo only: production self-hosts Noto Sans + Noto Sans JP (references/typography.md). --><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap">
+<style>
+/* Page layout only. Every value is a token. */
+.ex-login { width: min(100%, var(--jw-size-dialog-sm)); display: grid; gap: var(--jw-space-4); }
+.ex-login__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--jw-space-2) var(--jw-space-3); }
+.ex-login__links { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--jw-space-1) var(--jw-space-5); }
+.ex-login__links a { display: inline-flex; align-items: center; min-height: var(--jw-space-6); }
+.ex-demo { display: grid; gap: var(--jw-space-2); margin-top: var(--jw-space-4); padding-top: var(--jw-space-4); border-top: 1px solid var(--jw-color-border-strong); }
+.ex-demo__label { font-size: var(--jw-font-size-caption); font-weight: var(--jw-font-weight-medium); color: var(--jw-color-text-muted); }
+@media (max-width: 479.98px) {                                                 /* the card loses its border here: the wrapper carries the page gutter for every part */
+  .ex-login { width: 100%; padding: var(--jw-space-4) var(--jw-space-5) var(--jw-space-8); }
+  .ex-login .jw-login__card { padding: var(--jw-space-4) 0; }                 /* …so the borderless card adds none of its own */
+}
+@media (pointer: coarse) { .ex-login__links a { min-height: var(--jw-size-tap-min); } }
+</style>
+</head>
+<body>
+<div class="jw-login">
+  <div class="ex-login">
+    <header class="ex-login__top">
+      <p class="jw-login__brand">
+        <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 15l3-4 2.5 2.5L16 9"/></svg>
+        サンプル業務管理
+      </p>
+      <div class="jw-segmented" role="group" aria-label="表示言語">
+        <button class="jw-segmented__item" type="button" aria-pressed="true" lang="ja">日本語</button>
+        <button class="jw-segmented__item" type="button" aria-pressed="false" lang="en">English</button>
+      </div>
+    </header>
+
+    <main class="jw-login__card">
+      <h1 class="jw-login__title">ログイン</h1>
+      <form class="jw-form" action="#" method="post">
+        <div class="jw-field">
+          <label class="jw-label" for="email">メールアドレス</label>
+          <input class="jw-input" id="email" name="email" type="email" inputmode="email" autocomplete="username" required>
+        </div>
+        <div class="jw-field">
+          <label class="jw-label" for="password">パスワード</label>
+          <div class="jw-input-group">
+            <input class="jw-input" id="password" name="password" type="password" autocomplete="current-password" required>
+            <button class="jw-icon-btn jw-icon-btn--bordered" id="password-toggle" type="button" aria-label="パスワードを表示する" aria-controls="password">
+              <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path id="password-toggle-slash" d="M4 4l16 16" display="none"/></svg>
+            </button>
+          </div>
+        </div>
+        <label class="jw-check"><input type="checkbox" name="remember">ログイン状態を保持する</label>
+        <button class="jw-btn jw-btn--primary jw-btn--lg jw-btn--block" type="submit">ログイン</button>
+        <a class="jw-btn jw-btn--ghost jw-btn--block" href="#">パスワードをお忘れの方</a>
+      </form>
+    </main>
+
+    <footer class="jw-login__footer">
+      <p class="ex-login__links"><a href="#">利用規約</a><a href="#">プライバシーポリシー</a></p>
+      <p>© 2026 サンプル株式会社</p>
+    </footer>
+
+    <!-- Demo block, not part of the page: the failed-login state. In the product this alert sits between the title and the form, with role="alert". -->
+    <section class="ex-demo" aria-labelledby="demo-error-label">
+      <h2 class="ex-demo__label jw-keep" id="demo-error-label">エラー時の表示<wbr>（タイトルの下に表示します）</h2>
+      <div class="jw-alert jw-alert--danger">
+        <svg class="jw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V13M12 16.5v.01"/></svg>
+        <div>
+          <p class="jw-alert__title">ログインできませんでした</p>
+          <p class="jw-keep">メールアドレスと<wbr>パスワードを<wbr>ご確認ください。</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+// Show / hide the password. The label names the action, and the slash appears while the password is visible.
+const password = document.getElementById('password'), toggle = document.getElementById('password-toggle');
+toggle.addEventListener('click', () => {
+  const show = password.type === 'password';
+  password.type = show ? 'text' : 'password';
+  toggle.setAttribute('aria-label', show ? 'パスワードを隠す' : 'パスワードを表示する');
+  document.getElementById('password-toggle-slash').setAttribute('display', show ? 'inline' : 'none');
+});
+</script>
+</body>
+</html>

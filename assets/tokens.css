@@ -1,0 +1,383 @@
+/* japan-web-design tokens — GENERATED from tokens.json by scripts/build-tokens.mjs. Do not edit by hand.
+ *
+ * Use:  <html lang="ja" data-jw-profile="enterprise" data-jw-density="standard">
+ * Profiles: enterprise, logistics, crm, hr, automotive, beauty, line-miniapp (line-miniapp is the data-jw-platform="line" layer).
+ * Densities: compact, standard, large. Touch devices get 44px targets and 16px inputs automatically.
+ * Every value and where it came from is documented in references/design-tokens.md.
+ */
+
+:root {
+  --jw-color-canvas: #f4f7f9;
+  --jw-color-surface: #ffffff;
+  --jw-color-surface-muted: #eef3f7;
+  --jw-color-text: #17345a;
+  --jw-color-text-secondary: #3d5674;
+  --jw-color-text-muted: #496382;
+  --jw-color-text-subtle: #5f6f82;
+  --jw-color-text-disabled: #8494a6;
+  --jw-color-text-inverse: #ffffff;
+  --jw-color-border: #d6e1ec;
+  --jw-color-border-subtle: #e1e9f1;
+  --jw-color-border-strong: #c7d5e4;
+  --jw-color-border-control: #7e8d9f;
+  --jw-color-brand: #0b2447;
+  --jw-color-action: #0b2447;
+  --jw-color-action-hover: #081a34;
+  --jw-color-on-action: #ffffff;
+  --jw-color-accent: #0c5ba8;
+  --jw-color-accent-hover: #0a4c8c;
+  --jw-color-accent-soft: #e7f1fa;
+  --jw-color-on-accent: #ffffff;
+  --jw-color-focus: #0c5ba8;
+  --jw-color-danger: #b42318;
+  --jw-color-danger-soft: #fdecea;
+  --jw-color-warning: #b45309;
+  --jw-color-warning-strong: #92400e;
+  --jw-color-warning-soft: #fff4e0;
+  --jw-color-warning-border: #d97706;
+  --jw-color-success: #2f7d4f;
+  --jw-color-success-strong: #256a41;
+  --jw-color-success-soft: #e8f3ec;
+  --jw-color-neutral: #8494a6;
+  --jw-color-neutral-soft: #eef1f4;
+  --jw-color-saturday: #0c5ba8;
+  --jw-color-holiday: #b42318;
+  --jw-color-line: #06c755;
+  --jw-color-on-line: #ffffff;
+  --jw-color-scrim: rgba(11, 36, 71, 0.45);
+  --jw-color-header-bg: #ffffff;
+  --jw-color-header-fg: #17345a;
+  --jw-color-header-border: #d6e1ec;
+  --jw-color-sidebar-bg: #ffffff;
+  --jw-color-sidebar-fg: #3d5674;
+  --jw-color-sidebar-fg-muted: #496382;
+  --jw-color-sidebar-hover: #eef3f7;
+  --jw-color-sidebar-active-bg: #e7f1fa;
+  --jw-color-sidebar-active-fg: #0c5ba8;
+  --jw-color-sidebar-border: #d6e1ec;
+  --jw-color-table-header-bg: #eef3f7;
+  --jw-color-table-header-fg: #405e80;
+  --jw-color-row-hover: #f3f8fc;
+  --jw-color-row-selected: #e7f1fa;
+  --jw-color-chart-1: #0c5ba8;
+  --jw-color-chart-2: #009392;
+  --jw-color-chart-3: #d97706;
+  --jw-color-chart-4: #64748b;
+  --jw-color-chart-5: #5b9bd5;
+  --jw-font-sans: 'Noto Sans Variable', 'Noto Sans', 'Noto Sans JP Variable', 'Noto Sans JP', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', Meiryo, sans-serif;
+  --jw-font-mono: 'IBM Plex Mono', 'Noto Sans Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --jw-font-size-caption: 0.75rem;
+  --jw-font-size-small: 0.8125rem;
+  --jw-font-size-label: 0.875rem;
+  --jw-font-size-body: 0.9375rem;
+  --jw-font-size-body-lg: 1rem;
+  --jw-font-size-heading: 1.125rem;
+  --jw-font-size-title: 1.25rem;
+  --jw-font-size-display: 1.5rem;
+  --jw-font-size-figure: 1.75rem;
+  --jw-font-size-cell: 0.875rem;
+  --jw-font-weight-regular: 400;
+  --jw-font-weight-medium: 500;
+  --jw-font-weight-semibold: 600;
+  --jw-font-weight-bold: 700;
+  --jw-line-height-tight: 1.25;
+  --jw-line-height-snug: 1.4;
+  --jw-line-height-body: 1.6;
+  --jw-line-height-relaxed: 1.7;
+  --jw-letter-spacing-normal: 0;
+  --jw-letter-spacing-wide: 0.04em;
+  --jw-space-0: 0;
+  --jw-space-1: 4px;
+  --jw-space-2: 8px;
+  --jw-space-3: 12px;
+  --jw-space-4: 16px;
+  --jw-space-5: 20px;
+  --jw-space-6: 24px;
+  --jw-space-8: 32px;
+  --jw-space-10: 40px;
+  --jw-space-12: 48px;
+  --jw-space-16: 64px;
+  --jw-space-0-5: 2px;
+  --jw-space-1-5: 6px;
+  --jw-radius-sm: 4px;
+  --jw-radius-md: 6px;
+  --jw-radius-lg: 10px;
+  --jw-radius-xl: 12px;
+  --jw-radius-2xl: 16px;
+  --jw-radius-full: 9999px;
+  --jw-border-width-default: 1px;
+  --jw-border-width-strong: 2px;
+  --jw-border-width-stripe: 3px;
+  --jw-shadow-none: none;
+  --jw-shadow-sm: 0 2px 8px rgba(11, 36, 71, 0.08);
+  --jw-shadow-md: 0 8px 24px rgba(11, 36, 71, 0.08);
+  --jw-shadow-lg: 0 24px 56px rgba(11, 36, 71, 0.16);
+  --jw-shadow-focus: 0 0 0 2px #ffffff, 0 0 0 4px var(--jw-color-focus);
+  --jw-size-control-sm: 32px;
+  --jw-size-control: 36px;
+  --jw-size-control-lg: 44px;
+  --jw-size-tap-min: 44px;
+  --jw-size-row: 44px;
+  --jw-size-cell-x: 16px;
+  --jw-size-cell-y: 12px;
+  --jw-size-icon-sm: 16px;
+  --jw-size-icon: 20px;
+  --jw-size-icon-lg: 24px;
+  --jw-size-sidebar: 240px;
+  --jw-size-sidebar-collapsed: 64px;
+  --jw-size-header: 56px;
+  --jw-size-bottom-nav: 64px;
+  --jw-size-page-gutter: 24px;
+  --jw-size-section-gap: 24px;
+  --jw-size-content-max: 1440px;
+  --jw-size-form-max: 720px;
+  --jw-size-dialog-sm: 400px;
+  --jw-size-dialog: 560px;
+  --jw-size-dialog-lg: 800px;
+  --jw-size-drawer: 480px;
+  --jw-size-miniapp-max: 480px;
+  --jw-breakpoint-sm: 640px;
+  --jw-breakpoint-md: 768px;
+  --jw-breakpoint-lg: 1024px;
+  --jw-breakpoint-xl: 1280px;
+  --jw-breakpoint-2xl: 1440px;
+  --jw-duration-fast: 150ms;
+  --jw-duration-base: 220ms;
+  --jw-duration-slow: 300ms;
+  --jw-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --jw-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --jw-z-base: 0;
+  --jw-z-sticky: 10;
+  --jw-z-bottom-nav: 40;
+  --jw-z-header: 50;
+  --jw-z-sidebar: 60;
+  --jw-z-dropdown: 100;
+  --jw-z-drawer: 200;
+  --jw-z-modal: 300;
+  --jw-z-toast: 400;
+  --jw-z-tooltip: 500;
+}
+
+/* Back-office tables and consoles used all day on a desktop monitor. */
+[data-jw-density="compact"] {
+  --jw-font-size-body: 0.875rem;
+  --jw-font-size-cell: 0.8125rem;
+  --jw-size-control: 32px;
+  --jw-size-row: 36px;
+  --jw-size-cell-x: 12px;
+  --jw-size-cell-y: 6px;
+  --jw-size-page-gutter: 16px;
+  --jw-size-section-gap: 16px;
+  --jw-size-header: 48px;
+  --jw-size-sidebar: 224px;
+}
+/* The default. Nothing to override. */
+[data-jw-density="standard"] {
+  --jw-font-size-caption: 0.75rem;
+  --jw-font-size-small: 0.8125rem;
+  --jw-font-size-label: 0.875rem;
+  --jw-font-size-body: 0.9375rem;
+  --jw-font-size-body-lg: 1rem;
+  --jw-font-size-heading: 1.125rem;
+  --jw-font-size-title: 1.25rem;
+  --jw-font-size-display: 1.5rem;
+  --jw-font-size-figure: 1.75rem;
+  --jw-font-size-cell: 0.875rem;
+  --jw-size-control-sm: 32px;
+  --jw-size-control: 36px;
+  --jw-size-control-lg: 44px;
+  --jw-size-row: 44px;
+  --jw-size-cell-x: 16px;
+  --jw-size-cell-y: 12px;
+  --jw-size-icon-sm: 16px;
+  --jw-size-icon: 20px;
+  --jw-size-icon-lg: 24px;
+  --jw-size-sidebar: 240px;
+  --jw-size-sidebar-collapsed: 64px;
+  --jw-size-header: 56px;
+  --jw-size-bottom-nav: 64px;
+  --jw-size-page-gutter: 24px;
+  --jw-size-section-gap: 24px;
+}
+
+/* Applied automatically under @media (pointer: coarse): 44px targets and 16px inputs (iOS zooms the page when an input is smaller). */
+@media (pointer: coarse) {
+  :root, [data-jw-density="compact"], [data-jw-density="standard"] {
+    --jw-size-control-sm: 44px;
+    --jw-size-control: 44px;
+    --jw-size-control-lg: 48px;
+    --jw-size-row: 52px;
+    --jw-font-size-body: 1rem;
+    --jw-font-size-label: 0.9375rem;
+    --jw-font-size-cell: 0.9375rem;
+  }
+}
+
+/* enterprise: Japanese Enterprise SaaS. The base tokens as they are: paper canvas, light rail, ink primary button, one blue accent. */
+
+/* Japanese Logistics Management. Ocean Links chrome: ink top bar, accent-blue rail with white type. */
+[data-jw-profile="logistics"] {
+  --jw-color-header-bg: #0b2447;
+  --jw-color-header-fg: #ffffff;
+  --jw-color-header-border: #0b2447;
+  --jw-color-sidebar-bg: #0c5ba8;
+  --jw-color-sidebar-fg: #e6eef7;
+  --jw-color-sidebar-fg-muted: #d3e1ef;
+  --jw-color-sidebar-hover: rgba(255, 255, 255, 0.12);
+  --jw-color-sidebar-active-bg: rgba(255, 255, 255, 0.18);
+  --jw-color-sidebar-active-fg: #ffffff;
+  --jw-color-sidebar-border: rgba(255, 255, 255, 0.2);
+}
+
+/* crm: Japanese CRM and Administration. Base colors; the profile is about layout (list + detail, customer record, audit trail) and compact density. */
+
+/* Japanese HR and Workforce Management. WorkPulse green with green-tinted neutrals. The orange is for charts and one highlight, never for text. */
+[data-jw-profile="hr"] {
+  --jw-color-canvas: #f7fbf9;
+  --jw-color-surface-muted: #eef4f1;
+  --jw-color-text: #0d1915;
+  --jw-color-text-secondary: #154433;
+  --jw-color-text-muted: #586761;
+  --jw-color-text-subtle: #586761;
+  --jw-color-border: #dfe6e2;
+  --jw-color-border-subtle: #eef4f1;
+  --jw-color-border-strong: #d8e0dc;
+  --jw-color-border-control: #808f88;
+  --jw-color-brand: #00875a;
+  --jw-color-action: #007a51;
+  --jw-color-action-hover: #005639;
+  --jw-color-accent: #007a51;
+  --jw-color-accent-hover: #005639;
+  --jw-color-accent-soft: #e5f5ec;
+  --jw-color-focus: #007a51;
+  --jw-color-success: #007a51;
+  --jw-color-success-strong: #005639;
+  --jw-color-success-soft: #e5f5ec;
+  --jw-color-header-fg: #0d1915;
+  --jw-color-header-border: #dfe6e2;
+  --jw-color-sidebar-bg: #f4f6f8;
+  --jw-color-sidebar-fg: #1f2a26;
+  --jw-color-sidebar-fg-muted: #586761;
+  --jw-color-sidebar-hover: #e7e9ec;
+  --jw-color-sidebar-active-bg: #e5f5ec;
+  --jw-color-sidebar-active-fg: #005639;
+  --jw-color-sidebar-border: #dee2e5;
+  --jw-color-table-header-bg: #eef4f1;
+  --jw-color-table-header-fg: #154433;
+  --jw-color-row-hover: #f3f8f5;
+  --jw-color-row-selected: #e5f5ec;
+  --jw-color-chart-1: #00875a;
+  --jw-color-chart-2: #f97312;
+  --jw-color-chart-3: #009392;
+  --jw-color-chart-4: #f2a029;
+  --jw-color-chart-5: #64748b;
+}
+
+/* Japanese Automotive Service. CarCare: accent-blue sidebar, white header, blue primary button. Pair with data-jw-density="large" on floor and counter devices. */
+[data-jw-profile="automotive"] {
+  --jw-color-brand: #0c5ba8;
+  --jw-color-action: #0c5ba8;
+  --jw-color-action-hover: #0a4c8c;
+  --jw-color-sidebar-bg: #0c5ba8;
+  --jw-color-sidebar-fg: #e6eef7;
+  --jw-color-sidebar-fg-muted: #d3e1ef;
+  --jw-color-sidebar-hover: rgba(255, 255, 255, 0.12);
+  --jw-color-sidebar-active-bg: rgba(255, 255, 255, 0.18);
+  --jw-color-sidebar-active-fg: #ffffff;
+  --jw-color-sidebar-border: rgba(255, 255, 255, 0.18);
+}
+
+/* Japanese Beauty and Booking. Hikari Nail: warm paper, charcoal ink, rose-brown. The mid rose #b66b61 is 4.0:1 with white, so interactive fills and text use the dark rose; the mid rose is decorative. */
+[data-jw-profile="beauty"] {
+  --jw-color-canvas: #f8f5f1;
+  --jw-color-surface-muted: #eee9e2;
+  --jw-color-text: #292524;
+  --jw-color-text-secondary: #4a403b;
+  --jw-color-text-muted: #6a645f;
+  --jw-color-text-subtle: #6a645f;
+  --jw-color-text-disabled: #9c948e;
+  --jw-color-border: #e8e1db;
+  --jw-color-border-subtle: #eee9e2;
+  --jw-color-border-strong: #d9cfc6;
+  --jw-color-border-control: #8e847c;
+  --jw-color-brand: #b66b61;
+  --jw-color-action: #8f4d46;
+  --jw-color-action-hover: #70403b;
+  --jw-color-accent: #8f4d46;
+  --jw-color-accent-hover: #70403b;
+  --jw-color-accent-soft: #f2dfd8;
+  --jw-color-focus: #8f4d46;
+  --jw-color-success: #526f5e;
+  --jw-color-success-strong: #3e6850;
+  --jw-color-success-soft: #e3eee6;
+  --jw-color-warning: #876a44;
+  --jw-color-warning-strong: #6f5636;
+  --jw-color-warning-soft: #f0e6d4;
+  --jw-color-warning-border: #9b7a4e;
+  --jw-color-neutral: #79716d;
+  --jw-color-neutral-soft: #eae7e4;
+  --jw-color-scrim: rgba(41, 37, 36, 0.45);
+  --jw-color-header-fg: #292524;
+  --jw-color-header-border: #e8e1db;
+  --jw-color-sidebar-fg: #4a403b;
+  --jw-color-sidebar-fg-muted: #6a645f;
+  --jw-color-sidebar-hover: #eee9e2;
+  --jw-color-sidebar-active-bg: #f2dfd8;
+  --jw-color-sidebar-active-fg: #8f4d46;
+  --jw-color-sidebar-border: #e8e1db;
+  --jw-color-table-header-bg: #f8f5f1;
+  --jw-color-table-header-fg: #4a403b;
+  --jw-color-row-hover: #fbf9f6;
+  --jw-color-row-selected: #f2dfd8;
+  --jw-color-chart-1: #8f4d46;
+  --jw-color-chart-2: #526f5e;
+  --jw-color-chart-3: #9b7a4e;
+  --jw-color-chart-4: #79716d;
+  --jw-color-chart-5: #b66b61;
+  --jw-radius-md: 10px;
+  --jw-radius-lg: 12px;
+  --jw-radius-xl: 16px;
+  --jw-shadow-sm: 0 2px 8px rgba(58, 42, 33, 0.07);
+  --jw-shadow-md: 0 6px 22px rgba(58, 42, 33, 0.07);
+  --jw-shadow-lg: 0 18px 50px rgba(52, 35, 28, 0.14);
+}
+
+/* Japanese Mobile and LINE Mini App. A layer, not a palette: combine it with the product's own profile (data-jw-profile="beauty line-miniapp" is written as two attributes: data-jw-profile="beauty" data-jw-platform="line"). It sets touch-first sizes for the whole screen; the LINE green itself is the base token --jw-color-line, reserved for LINE-owned buttons. */
+[data-jw-platform="line"] {
+  --jw-size-control: 48px;
+  --jw-size-control-lg: 52px;
+  --jw-size-page-gutter: 16px;
+  --jw-size-section-gap: 24px;
+  --jw-font-size-body: 1rem;
+  --jw-font-size-label: 0.9375rem;
+  --jw-font-size-title: 1.25rem;
+}
+
+/* Last, so an explicit large setting also wins over the LINE layer. */
+/* Shop floor, counter tablets, older users. Taken from CarCare's 20px workshop base (DESIGN.md:109-123, workshopTheme.ts:6-45). Page title and figures are capped lower than CarCare's 30px and 50px. */
+[data-jw-density="large"] {
+  --jw-font-size-caption: 1rem;
+  --jw-font-size-small: 1.125rem;
+  --jw-font-size-label: 1.125rem;
+  --jw-font-size-body: 1.25rem;
+  --jw-font-size-body-lg: 1.25rem;
+  --jw-font-size-cell: 1.125rem;
+  --jw-font-size-heading: 1.5rem;
+  --jw-font-size-title: 1.75rem;
+  --jw-font-size-display: 2rem;
+  --jw-font-size-figure: 2.5rem;
+  --jw-size-control-sm: 44px;
+  --jw-size-control: 48px;
+  --jw-size-control-lg: 52px;
+  --jw-size-row: 64px;
+  --jw-size-cell-x: 20px;
+  --jw-size-cell-y: 16px;
+  --jw-size-icon-sm: 20px;
+  --jw-size-icon: 24px;
+  --jw-size-icon-lg: 28px;
+  --jw-size-sidebar: 288px;
+  --jw-size-sidebar-collapsed: 80px;
+  --jw-size-header: 88px;
+  --jw-size-bottom-nav: 80px;
+  --jw-size-page-gutter: 32px;
+}
