@@ -1,4 +1,4 @@
-﻿# Lac Service Logistics
+# Lac Service Logistics
 
 Logistics management and automatic dispatch application.
 
@@ -7,3 +7,5 @@ Logistics management and automatic dispatch application.
 - `prototype/` contains the prototype and dispatch solver.
 
 See [local development](docs/development.md) for setup and testing, and [implementation status](IMPLEMENTATION_STATUS.md) for supported workflows.
+
+[Tiến độ dự án](PROJECT_PROGRESS.md)
