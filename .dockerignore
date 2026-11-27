@@ -1,0 +1,11 @@
+.git
+.env
+.venv
+frontend/node_modules
+frontend/dist
+backend/**/__pycache__
+backend/*.db
+docs
+prototype/*
+!prototype/solver.js
+assets/screenshots
