@@ -10,8 +10,9 @@ RUN pip install --no-cache-dir pip==26.3 \
 COPY backend/app app
 COPY backend/alembic.ini .
 COPY backend/migrations migrations
+COPY --chmod=755 backend/start.sh /app/start.sh
 COPY prototype/solver.js /prototype/solver.js
 ENV LOGISTICS_SOLVER_SOURCE=/prototype/solver.js
 RUN useradd --system --uid 10001 logistics
 USER logistics
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app_factory --factory --host 0.0.0.0 --no-access-log"]
+CMD ["/app/start.sh"]
