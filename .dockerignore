@@ -1,0 +1,13 @@
+.git
+.env
+.venv
+frontend/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+backend/**/__pycache__
+backend/*.db
+docs
+prototype/*
+!prototype/solver.js
+assets/screenshots

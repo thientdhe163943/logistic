@@ -1,0 +1,14 @@
+.env
+.vercel/
+.venv/
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.db
+test-results/
+playwright-report/
+
+.vercel
+.env*
