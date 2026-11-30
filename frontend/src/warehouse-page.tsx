@@ -23,7 +23,7 @@ function treeItems(nodes: LocationNode[]): { key: number; title: string; childre
   return nodes.map(node => ({ key: node.id, title: `${node.code} · ${node.name}`, children: treeItems(node.children) }));
 }
 
-export function WarehousePage({ tenant, day }: { tenant: string; day: string }) {
+export function WarehousePage({ tenant, day, canReview }: { tenant: string; day: string; canReview: boolean }) {
   const { t } = useLanguage();
   const client = useQueryClient();
   const [mode, setMode] = useState<'map' | 'table'>('map');
@@ -89,7 +89,7 @@ export function WarehousePage({ tenant, day }: { tenant: string; day: string }) 
         onInventory={id => { setFilter(''); setNode(id); setOffset(0); setMode('table'); }} /> :
       <p role="status">{t('Đang tải sơ đồ kho…')}</p>)}
     <BusinessDialog open={analysis} title={t('Phân tích kho')} onCancel={() => setAnalysis(false)} footer={null} width={960}>
-      {analysis && <WarehouseAnalysis tenant={tenant} day={day} canReview={stock.data?.can_receive === true} />}
+      {analysis && <WarehouseAnalysis tenant={tenant} day={day} canReview={canReview && stock.data?.can_receive === true} />}
     </BusinessDialog>
     <div className="warehouse-layout" hidden={mode !== 'table'}>
     <details open className="warehouse-tree">

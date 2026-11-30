@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
+from app.permissions import permits
 from app.db import Audit, DispatchDraft, Master, Membership, ShipmentEvent, StockMovement, StockReceipt, Tenant
 from app.dispatch import active_confirmations, draft_shipments, saved_assignments
 from app.domain.allocation import StockLot, allocate_pick
@@ -111,11 +112,11 @@ def register_warehouse(app, database, tenant_access, development):
     Scope = Annotated[Membership, Depends(tenant_access)]
 
     def can_receive(scope):
-        return development and scope.role == "admin" and scope.tenant == "dev-food"
+        return development and permits(scope.role, "stock_receive") and scope.tenant == "dev-food"
 
     @app.get("/api/warehouse/picking-preview/{day}")
     def preview(day: date, scope: Scope, db: DB, revision: Annotated[int, Query(ge=0)]):
-        if not can_receive(scope):
+        if not development or not permits(scope.role, "picking_read") or scope.tenant != "dev-food":
             raise HTTPException(403, "warehouse_policy_pending")
         key = day.isoformat()
         draft = db.get(DispatchDraft, (scope.tenant, key))

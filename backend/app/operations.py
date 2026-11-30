@@ -5,6 +5,7 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 
+from app.permissions import permits
 from app.db import Audit, DispatchDraft, Master, Membership, OperationsEntry, Tenant, timestamp
 from app.dispatch import draft_shipments
 from app.shared_resources import lock_resources, schedule_conflict, usable
@@ -90,7 +91,7 @@ def register_operations(app, database, tenant_access, development):
                                              Master.id == key, Master.active))
 
     def save(kind, payload, scope, db, entry_id=None):
-        if not development or scope.role != "admin":
+        if not development or not permits(scope.role, "operations_write"):
             raise HTTPException(403, "operations_write_denied")
         try:
             form = (Schedule if kind == "schedules" else Booking).model_validate(payload)

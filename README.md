@@ -1,5 +1,9 @@
 # japan-web-design
 
+The Lac Service logistics application lives in `frontend/` and `backend/`.
+See [local startup](docs/development.md) and [implementation status](IMPLEMENTATION_STATUS.md).
+The [Phase 4.8 checkpoint](docs/testing/PHASE_04_08_FINAL_REPORT.md) links isolated QA, recovery, security and UAT evidence.
+
 An Agent Skill that makes AI coding agents build Japanese business web interfaces the way Asiagroup-AI's strongest
 products do. It was extracted from four production repositories (`oceanlinks-frontend`, `CarCare`, `workpulseAsia`,
 `hikari-nail-line-miniapp`) and normalized into one token system, one component specification and one audit script.

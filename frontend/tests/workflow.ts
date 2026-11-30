@@ -41,17 +41,15 @@ export async function runWorkflow(page: Page, screenshotPath: (name: string) => 
   await expect(page.getByRole('navigation', { name: 'Menu nghiệp vụ' })).toBeVisible();
   await page.getByRole('link', { name: 'Tổng quan', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Tổng quan' })).toBeVisible();
-  await expect(page.getByText('Tiến độ điều xe')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tiến độ điều xe' })).toBeVisible();
   await page.screenshot({ path: screenshotPath('overview-1440.png') });
   await page.getByRole('button', { name: 'Thu gọn thanh điều hướng' }).click();
   await expect(page.getByRole('button', { name: 'Mở rộng thanh điều hướng' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('link', { name: 'Danh mục và cài đặt', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Mở rộng thanh điều hướng' }).click();
-  await page.getByRole('combobox', { name: 'Ngôn ngữ' }).press('ArrowDown');
-  await page.getByText('日本語', { exact: true }).click();
+  await page.getByRole('button', { name: '日本語' }).click();
   await expect(page.getByRole('link', { name: 'マスタ・設定' })).toBeVisible();
-  await page.getByRole('combobox', { name: '言語' }).press('ArrowDown');
-  await page.getByText('Tiếng Việt', { exact: true }).click();
+  await page.getByRole('button', { name: 'Tiếng Việt' }).click();
   await page.getByRole('link', { name: 'Danh mục và cài đặt' }).click();
   await page.getByRole('combobox', { name: 'Loại danh mục' }).press('ArrowDown');
   await page.getByText('Xe', { exact: true }).click();
@@ -162,8 +160,7 @@ export async function runWorkflow(page: Page, screenshotPath: (name: string) => 
   await page.getByRole('combobox', { name: 'Đơn vị' }).press('ArrowDown');
   await page.getByText('Dược phẩm (phát triển)', { exact: true }).click();
   await expect(shipment).toHaveCount(0);
-  await page.getByRole('combobox', { name: 'Ngôn ngữ' }).press('ArrowDown');
-  await page.getByText('日本語', { exact: true }).click();
+  await page.getByRole('button', { name: '日本語' }).click();
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const [path, name] of [
     ['overview', 'ダッシュボード'],
@@ -173,7 +170,7 @@ export async function runWorkflow(page: Page, screenshotPath: (name: string) => 
     ['incidents', '破損・保険管理'],
     ['resources', '共有リソース'],
   ]) {
-    await page.getByRole('link', { name, exact: true }).click();
+    await page.getByRole('navigation').getByRole('link', { name, exact: true }).click();
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
@@ -185,8 +182,7 @@ export async function runWorkflow(page: Page, screenshotPath: (name: string) => 
     }
     await page.setViewportSize({ width: 1440, height: 900 });
   }
-  await page.getByRole('combobox', { name: '言語' }).press('ArrowDown');
-  await page.getByText('Tiếng Việt', { exact: true }).click();
+  await page.getByRole('button', { name: 'Tiếng Việt' }).click();
   await runShipmentLifecycle(page);
   const driver = `E2E-driver-${suffix}`;
   const store = `E2E-booking-store-${suffix}`;

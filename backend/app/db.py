@@ -93,6 +93,7 @@ class DispatchDraft(Base):
     tenant: Mapped[str] = mapped_column(ForeignKey("tenants.code"), primary_key=True)
     day: Mapped[str] = mapped_column(String(10), primary_key=True)
     assignments: Mapped[dict] = mapped_column(JSON)
+    manual_orders: Mapped[dict[str, list[str]]] = mapped_column(JSON, default=dict, server_default="{}")
     solver_result: Mapped[dict | None] = mapped_column(JSON)
     confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
     revision: Mapped[int] = mapped_column(default=1)

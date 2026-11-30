@@ -42,7 +42,7 @@ class Capacity(BaseModel):
     driver: str | None = None
 
 
-def run_baseline(rows, masters, manual, *, shadow_preferences=None, strategies=(), day=None):
+def run_baseline(rows, masters, manual, *, manual_orders=None, shadow_preferences=None, strategies=(), day=None):
     config = masters.get(("business-config", "", "dispatch"))
     try:
         options = Options.model_validate(config.attributes if config else {})
@@ -71,6 +71,9 @@ def run_baseline(rows, masters, manual, *, shadow_preferences=None, strategies=(
         if data.driver:
             drivers.setdefault(data.driver, []).append(vehicle_id)
     vehicle_ids = {vehicle["id"] for vehicle in vehicles}
+    manual_orders = manual_orders or {}
+    ordered_assignments = {key: int(vehicle) for vehicle, keys in manual_orders.items() for key in keys}
+    manual = {**ordered_assignments, **manual}
     stops, pinned, free, warnings, unresolved, external = [], {}, [], [], [], []
     trunk_rules = sorted((r for r in masters.values() if r.kind == "trunk-rule"), key=lambda r: r.id)
     vendors = [r for r in masters.values() if r.kind == "vendor"]
@@ -153,6 +156,8 @@ def run_baseline(rows, masters, manual, *, shadow_preferences=None, strategies=(
     source = os.getenv("LOGISTICS_SOLVER_SOURCE") or str(Path(__file__).resolve().parents[2] / "prototype" / "solver.js")
     started = perf_counter()
     snapshot = {"options": options.model_dump(), "stops": stops, "vehicles": vehicles, "pinned": pinned, "free": free}
+    if manual_orders:
+        snapshot["manual_orders"] = manual_orders
     payload = {**snapshot, "preferences": shadow_preferences, "strategies": strategies} if shadow_preferences is not None else snapshot
     outcome = subprocess.run(
         [os.getenv("LOGISTICS_NODE", "node"), str(Path(__file__).with_name("solver_bridge.cjs")), source],

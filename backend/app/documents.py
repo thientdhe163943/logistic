@@ -14,6 +14,7 @@ from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.platypus import LongTable, PageBreak, Paragraph, SimpleDocTemplate, TableStyle
 from sqlalchemy import func, select
 
+from app.permissions import permits
 from app.db import DispatchDraft, Master, Membership, ShipmentEvent, StockMovement, StockReceipt
 from app.dispatch import active_confirmations, document_route_details, draft_shipments, saved_assignments
 from app.domain.freight import amount
@@ -33,6 +34,14 @@ TEMPLATES = {
 }
 PICK_TYPES = {"forklift", "loading", "picking"}
 WAREHOUSE_TYPES = PICK_TYPES | {"otsuka-stock"}
+
+
+def can_render(role, template):
+    if template in PICK_TYPES:
+        return permits(role, "picking_read")
+    return template not in WAREHOUSE_TYPES or permits(role, "warehouse_documents")
+
+
 FONT = "HeiseiKakuGo-W5"
 pdfmetrics.registerFont(UnicodeCIDFont(FONT))
 
@@ -195,7 +204,7 @@ def register_documents(app, database, tenant_access):
     @app.get("/api/documents")
     def catalog(scope: Scope):
         return [{"key": key, "title": title} for key, (title, _) in TEMPLATES.items()
-                if scope.role == "admin" or key not in WAREHOUSE_TYPES]
+                if can_render(scope.role, key)]
 
     @app.get("/api/documents/{day}/{template}")
     def render_document(day: date, template: str, scope: Scope, db: DB, pdf: bool = False,
@@ -204,7 +213,7 @@ def register_documents(app, database, tenant_access):
                         vehicle_id: Annotated[int | None, Query(ge=1)] = None):
         if template not in TEMPLATES:
             raise HTTPException(404, "document_template_not_found")
-        if template in WAREHOUSE_TYPES and scope.role != "admin":
+        if not can_render(scope.role, template):
             raise HTTPException(403, "permission_denied")
         key = day.isoformat()
         if template == "otsuka-stock":

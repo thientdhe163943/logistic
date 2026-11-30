@@ -21,7 +21,7 @@ import { OperationsPage } from './operations-page';
 import { SharedResourcesPage } from './shared-resources-page';
 import { DailyInventoryPage, WarehousePage } from './warehouse-page';
 import { setLanguage, useLanguage } from './localization';
-import { Brand, PageHeading } from './design-system';
+import { Brand } from './design-system';
 import { Dashboard } from './dashboard';
 import '../../assets/tokens.css';
 import './styles.css';
@@ -40,18 +40,32 @@ const groups = [
 const routeEntries = groups.flatMap<(typeof groups)[number]['entries'][number]>(group => group.entries);
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-const accent = getComputedStyle(document.documentElement).getPropertyValue('--jw-color-accent').trim();
 const developmentTenantLabels: Record<string, string> = {
   'dev-food': 'Thực phẩm (phát triển)',
   'dev-pharma': 'Dược phẩm (phát triển)',
 };
 type Identity = { username: string; tenants: { code: string; name: string; role: string }[] };
+const roleLabels: Record<string, string> = {
+  admin: 'Quản trị viên', dispatcher: 'Nhân viên điều xe', office: 'Nhân viên văn phòng', viewer: 'Chỉ xem',
+};
 
 function LanguageSelect() {
   const { language, t } = useLanguage();
   return <Select aria-label={t('Ngôn ngữ')} value={language} onChange={setLanguage} options={[
     { value: 'vi', label: 'Tiếng Việt' }, { value: 'ja', label: '日本語' },
   ]} />;
+}
+
+function WorkspaceLanguage() {
+  const { language, t } = useLanguage();
+  return <div className="workspace-language" role="group" aria-label={t('Ngôn ngữ')}>
+    <button type="button" aria-label="日本語" aria-pressed={language === 'ja'} onClick={() => setLanguage('ja')}>
+      <span className="language-flag language-flag-ja" aria-hidden="true" />JP
+    </button>
+    <button type="button" aria-label="Tiếng Việt" aria-pressed={language === 'vi'} onClick={() => setLanguage('vi')}>
+      <span className="language-flag language-flag-vi" aria-hidden="true">★</span>VI
+    </button>
+  </div>;
 }
 
 function Navigation({ onNavigate, compact = false }: { onNavigate?: () => void; compact?: boolean }) {
@@ -123,6 +137,8 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   const activePath = location.pathname.split('/').filter(Boolean)[0] ?? 'overview';
+  const activeGroup = groups.find(group => group.entries.some(([path]) => path === activePath));
+  const activeLabel = routeEntries.find(([path]) => path === activePath)?.[1] ?? 'Tổng quan';
   const [visitedScreens, setVisitedScreens] = useState<string[]>(() => {
     const initialPath = window.location.pathname.split('/').filter(Boolean)[0] ?? 'overview';
     return routeEntries.some(([path]) => path === initialPath) ? [initialPath] : ['overview'];
@@ -152,7 +168,13 @@ function App() {
   }
   return <div className={`app-shell${compact ? ' app-shell-compact' : ''}`}>
     <a className="skip-link" href="#workspace">{t('Chuyển đến nội dung chính')}</a>
-    <aside className="app-sidebar"><Brand compact={compact} /><Navigation compact={compact} /></aside>
+    <aside className="app-sidebar">
+      <Brand compact={compact} /><Navigation compact={compact} />
+      <button type="button" className="sidebar-toggle" aria-label={t(compact ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng')}
+        aria-pressed={compact} onClick={() => setCompact(!compact)}>
+        {compact ? <MenuUnfoldOutlined /> : <><MenuFoldOutlined />{t('Thu gọn thanh điều hướng')}</>}
+      </button>
+    </aside>
     <Drawer placement="left" width={270} open={menuOpen} onClose={() => setMenuOpen(false)}
       aria-label={t('Menu nghiệp vụ')} title={<Brand />}
       closable={{ 'aria-label': t('Đóng'), closeIcon: <CloseOutlined className="mobile-navigation-close" /> }}
@@ -162,42 +184,48 @@ function App() {
     <div className="app-content">
     <header className="app-header">
       <Button className="mobile-menu-trigger" aria-label={t('Menu nghiệp vụ')} icon={<MenuOutlined />} onClick={() => setMenuOpen(true)} />
-      <Button className="desktop-menu-trigger" aria-label={t(compact ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng')}
-        aria-pressed={compact} icon={compact ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />} onClick={() => setCompact(!compact)} />
+      <div className="workspace-heading">
+        <h1>{t(activeLabel)}</h1>
+        {activeGroup && <span>{t(activeGroup.label)}</span>}
+      </div>
+      <div className="workspace-controls">
       {tenant && <Select aria-label={t("Đơn vị")} value={tenant.code} onChange={setTenantCode} options={user.tenants.map(option => ({
         value: option.code, label: developmentTenantLabels[option.code] ? t(developmentTenantLabels[option.code]) : option.name,
       }))} />}
       <label className="delivery-date">{t("Ngày giao")} <input type="date" lang={language} value={day} onChange={event => {
         if (event.target.value) setDay(event.target.value);
       }} /></label>
-      <span className="user">{user.username}{tenant && ` · ${tenant.role === 'admin' ? t('Quản trị viên') : t('Chỉ xem')}`}</span>
-      <LanguageSelect />
+      <WorkspaceLanguage />
+      <div className="workspace-account">
+        <div className="user"><strong>{user.username}</strong>
+          {tenant && <span>{t(roleLabels[tenant.role] ?? 'Chỉ xem')}</span>}
+        </div>
+        <span className="workspace-avatar" aria-hidden="true">{Array.from(user.username).slice(0, 2).join('').toUpperCase()}</span>
+      </div>
       <Button size="small" onClick={logout}>{t("Đăng xuất")}</Button>
+      </div>
     </header>
     <main className="workspace" id="workspace" tabIndex={-1}>
       {notice && <Alert type="error" message={t(notice)} showIcon />}
       {!tenant ? <Alert type="warning" message={t("Bạn chưa được cấp quyền vào đơn vị nào.")} /> : visitedScreens.map(visitedPath => {
         const entry = routeEntries.find(([path]) => path === visitedPath);
         if (!entry) return null;
-        const [path, label] = entry;
-        const group = groups.find(candidate => candidate.entries.some(([candidatePath]) => candidatePath === path));
-        if (!group) return null;
-        return <section key={`${tenant.code}:${path}`} className="screen" style={{ display: path === activePath ? undefined : 'none' }}>
-          <PageHeading title={t(label)} section={t(group.label)} />
+        const [path] = entry;
+        return <section key={`${tenant.code}:${path}`} className="screen" data-screen={path} style={{ display: path === activePath ? undefined : 'none' }}>
           <div className={path === 'overview' ? undefined : 'screen-content'}>
           {path === 'overview' ? <Dashboard tenant={tenant.code} day={day} />
             : path === 'masters' ? <Masters tenant={tenant.code} canEdit={tenant.role === 'admin'} />
-            : path === 'import' ? <ImportPage tenant={tenant.code} day={day} canImport={tenant.code === 'dev-food' && tenant.role === 'admin'} />
+            : path === 'import' ? <ImportPage tenant={tenant.code} day={day} canImport={tenant.code === 'dev-food' && ['admin', 'dispatcher'].includes(tenant.role)} />
             : path === 'dispatch' ? <DispatchPage tenant={tenant.code} day={day} onDayChange={setDay} />
             : path === 'loading' ? <LoadingPage key={day} tenant={tenant.code} day={day} />
-            : path === 'locations' ? <WarehousePage tenant={tenant.code} day={day} />
+            : path === 'locations' ? <WarehousePage tenant={tenant.code} day={day} canReview={tenant.role === 'admin'} />
             : path === 'inventory' ? <DailyInventoryPage tenant={tenant.code} day={day} />
             : path === 'actuals' ? <ActualsPage tenant={tenant.code} day={day} canEdit={tenant.role === 'admin'} />
-            : path === 'incidents' ? <IncidentsPage tenant={tenant.code} day={day} canEdit={tenant.role === 'admin'} />
+            : path === 'incidents' ? <IncidentsPage tenant={tenant.code} day={day} canEdit={['admin', 'office'].includes(tenant.role)} />
             : path === 'resources' ? <SharedResourcesPage tenant={tenant.code} day={day}
               canEdit={tenant.role === 'admin'} tenants={user.tenants} />
             : path === 'schedules' || path === 'bookings' ? <OperationsPage key={path} tenant={tenant.code} day={day}
-              kind={path} canEdit={tenant.role === 'admin' && ['dev-food', 'dev-pharma'].includes(tenant.code)} />
+              kind={path} canEdit={['admin', 'dispatcher'].includes(tenant.role) && ['dev-food', 'dev-pharma'].includes(tenant.code)} />
             : <BillingPage tenant={tenant.code} day={day} />}
           </div>
         </section>;
@@ -216,11 +244,13 @@ function LocalizedApp() {
   }, [language, title]);
   return <ConfigProvider locale={language === 'ja' ? jaJP : viVN} componentSize="middle" button={{ autoInsertSpace: false }}
     form={{ validateMessages: { required: t('Vui lòng nhập ${label}.') } }} theme={{
-    token: { colorPrimary: accent, fontFamily: 'var(--lac-font-ui)', borderRadius: 8, controlHeight: 36,
-      colorText: '#17283f', colorTextDescription: '#51657e', colorBorder: '#dbe3ed' },
+    token: { colorPrimary: '#105b9f', fontFamily: 'var(--lac-font-ui)', fontSize: 16, borderRadius: 5, controlHeight: 40,
+      colorText: '#17283f', colorTextDescription: '#51657e', colorBorder: '#d5e0ed' },
     components: {
-      Table: { headerBg: '#f2f6fb', headerColor: '#344b67', rowHoverBg: '#f5f9fe', cellPaddingBlockSM: 10 },
-      Modal: { titleFontSize: 20 },
+      Table: { headerBg: '#edf4fa', headerColor: '#21486d', rowHoverBg: '#f2f7fc', borderColor: '#d5e0ed', cellPaddingBlockSM: 10 },
+      Modal: { titleFontSize: 21 },
+      Tabs: { titleFontSize: 17 },
+      Segmented: { trackBg: '#eaf1f8', itemSelectedBg: '#105b9f', itemSelectedColor: '#fff' },
     },
   }}>
     {import.meta.env.VITE_LOGISTICS_UI_PREVIEW === '1'

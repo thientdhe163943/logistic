@@ -2,10 +2,31 @@ const fs = require('node:fs');
 const Solver = require(process.argv[2]);
 const { applySequences } = require('./shadow_sequence.cjs');
 const { consolidate, reorder, crossings, returnDistance } = require('./shadow_advanced.cjs');
-const { options, stops, vehicles, pinned, free, preferences, strategies = [] } = JSON.parse(fs.readFileSync(0, 'utf8'));
+const { options, stops, vehicles, pinned, free, preferences, strategies = [], manual_orders = {} } =
+  JSON.parse(fs.readFileSync(0, 'utf8'));
 const started = performance.now();
 const solver = Solver.make(options, stops);
 const result = solver.solve(vehicles, pinned, free);
+for (const vehicle of vehicles) {
+  const manual = manual_orders[vehicle.id];
+  if (!manual?.length) continue;
+  const route = result.routes[vehicle.id];
+  const indices = new Set(route);
+  const stopIndices = new Map((pinned[vehicle.id] ?? []).map(index => [stops[index].key, index]));
+  const sequence = manual.map(key => stopIndices.get(key)).filter(index => indices.has(index));
+  const ordered = new Set(sequence);
+  let cursor = 0;
+  const reordered = route.map(index => ordered.has(index) ? sequence[cursor++] : index);
+  // An automatic insertion derived from the previous order may violate a delivery window.
+  // Retain the locked stops and put those automatic insertions back into the unassigned list.
+  if (!solver.evalRoute(reordered, vehicle.cap, vehicle.tons).ok) {
+    const fixed = new Set(pinned[vehicle.id]);
+    result.left.push(...reordered.filter(index => !fixed.has(index)));
+    result.routes[vehicle.id] = reordered.filter(index => fixed.has(index));
+  } else {
+    result.routes[vehicle.id] = reordered;
+  }
+}
 const baselineMs = performance.now() - started;
 function describeRoutes(plan = result.routes) { return vehicles.flatMap(vehicle => {
   const route = plan[vehicle.id];

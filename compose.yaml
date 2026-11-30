@@ -20,6 +20,8 @@ services:
       APP_ENV: development
       DATABASE_URL: "postgresql+psycopg://logistics:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/logistics"
       DEV_ADMIN_PASSWORD: "${DEV_ADMIN_PASSWORD:?Set DEV_ADMIN_PASSWORD in .env}"
+      DEV_VIEWER_PASSWORD: "${DEV_VIEWER_PASSWORD:?Set DEV_VIEWER_PASSWORD in .env}"
+      DEV_SAMPLE_ADMIN_PASSWORD: "${DEV_SAMPLE_ADMIN_PASSWORD:?Set DEV_SAMPLE_ADMIN_PASSWORD in .env}"
     depends_on:
       db:
         condition: service_healthy

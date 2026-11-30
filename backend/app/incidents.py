@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from app.permissions import permits
 from app.db import Audit, Master, Membership, OperationsEntry, ShipmentEvent, StockReceipt, Tenant, timestamp
 
 
@@ -97,7 +98,7 @@ def register_incidents(app, database, tenant_access, development):
                 pass
 
     def persist(scope, db, kind, body, identity=None):
-        if not development or scope.role != "admin":
+        if not development or not permits(scope.role, "incidents_write"):
             raise HTTPException(403, "permission_denied")
         db.scalar(select(Tenant).where(Tenant.code == scope.tenant).with_for_update())
         row = find(scope, db, kind, identity) if identity is not None else None

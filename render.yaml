@@ -12,6 +12,8 @@ services:
         value: preview
       - key: DEV_ADMIN_PASSWORD
         generateValue: true
+      - key: DEV_VIEWER_PASSWORD
+        generateValue: true
       - key: DATABASE_URL
         fromDatabase:
           name: japan-promax-preview-db

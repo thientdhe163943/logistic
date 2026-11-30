@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from xlrd.biffh import XLRDError
 
+from app.permissions import permits
 from app.db import Audit, DispatchDraft, ImportBatch, Master, Membership, Tenant
 from app.domain.address_key import address_key, municipality_from_address
 from app.domain.owner_import import OWNERS, parse_rows, read_rows
@@ -66,7 +67,7 @@ def register_imports(app, database, tenant_access, development):
     Scope = Annotated[Membership, Depends(tenant_access)]
 
     def require_intake(scope):
-        if not development or scope.role != "admin" or scope.tenant != "dev-food":
+        if not development or not permits(scope.role, "import_shipments") or scope.tenant != "dev-food":
             raise HTTPException(403, "intake_policy_pending")
 
     def prepare(db, scope, file, owner, selected_date):

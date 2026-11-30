@@ -16,6 +16,7 @@ from app.domain.freight import amount, freight_preview, weight_tariff
 from app.domain.routing import road_distance, vendor_match
 from app.domain.shipment_units import shipment_units
 from app.domain.small_lot import evaluate as evaluate_small_lot, load_small_lot
+from app.permissions import permits
 from app.warehouse import latest_confirmation, picking_preview
 from app.shared_resources import lock_resources, schedule_conflict
 
@@ -258,7 +259,8 @@ def register_shipments(app, database, tenant_access, development):
 
     @app.post("/api/shipments/{day}/{operation}")
     def lifecycle(day: date, operation: Literal["confirm", "undo"], body: LifecycleRequest, scope: Scope, db: DB):
-        if not development or scope.role != "admin" or scope.tenant != "dev-food":
+        permission = "shipment_confirm" if operation == "confirm" else "shipment_undo"
+        if not development or not permits(scope.role, permission) or scope.tenant != "dev-food":
             raise HTTPException(403, "shipment_policy_pending")
         if operation == "undo" and body.vehicle_id is not None:
             raise HTTPException(422, "shipment_vehicle_undo_unsupported")

@@ -40,13 +40,6 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   </div>;
 }
 
-export function PageHeading({ title, section, children }: { title: string; section: string; children?: ReactNode }) {
-  return <div className="page-heading">
-    <div><div className="page-context">{section}</div><h1>{title}</h1></div>
-    {children}
-  </div>;
-}
-
 export function Surface({ title, action, children, className = '' }: {
   title?: string; action?: ReactNode; children: ReactNode; className?: string;
 }) {
@@ -56,12 +49,13 @@ export function Surface({ title, action, children, className = '' }: {
   </section>;
 }
 
-export function Metric({ label, value, icon, tone = 'blue' }: {
-  label: string; value: number | string; icon: ReactNode; tone?: 'blue' | 'teal' | 'amber' | 'violet';
+export function Metric({ label, value, icon, tone = 'blue', footer }: {
+  label: string; value: number | string; icon: ReactNode; tone?: 'blue' | 'teal' | 'amber' | 'violet'; footer?: ReactNode;
 }) {
   return <div className="metric">
     <span className={`metric-icon metric-icon-${tone}`} aria-hidden="true">{icon}</span>
     <span className="metric-label">{label}</span>
     <strong>{value}</strong>
+    {footer && <div className="metric-footer">{footer}</div>}
   </div>;
 }

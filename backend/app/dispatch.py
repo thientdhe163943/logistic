@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.permissions import permits
 from app.db import Audit, DispatchDraft, ImportBatch, Master, Membership, ShipmentEvent, Tenant, timestamp
 from app.automatic_dispatch import run_baseline
 from app.learning import approved_sequences
@@ -19,6 +20,13 @@ class DraftMove(BaseModel):
     shipment_id: str = Field(pattern=r"^[0-9]+:[0-9]+$", max_length=48)
     vehicle_id: int | None = Field(default=None, ge=1)
     revision: int = Field(ge=0)
+
+
+class DraftOrder(BaseModel):
+    revision: int = Field(ge=1)
+    vehicle_id: int = Field(ge=1)
+    shipment_ids: Annotated[list[Annotated[str, Field(pattern=r"^[0-9]+:[0-9]+$", max_length=48)]],
+                            Field(max_length=1000)]
 
 
 class SolveRequest(BaseModel):
@@ -53,6 +61,7 @@ def saved_assignments(draft):
         for route in (draft.solver_result or {}).get("routes", []) if route["feasible"]
         for stop in route["stops"]
     }
+    assignments.update({key: int(vehicle) for vehicle, keys in draft.manual_orders.items() for key in keys})
     assignments.update(draft.assignments)
     return {key: vehicle for key, vehicle in assignments.items() if vehicle is not None}
 
@@ -68,14 +77,34 @@ def active_confirmations(db, tenant, day):
 
 
 def document_route_details(draft):
-    if not draft or not draft.solver_result or draft.solver_result.get("stale"):
+    if not draft:
         return {}
-    return {
-        stop["key"]: {"sequence": index, "arrival": f"{minute // 60:02d}:{minute % 60:02d}"}
-        for route in draft.solver_result.get("routes", []) if route["feasible"]
-        for index, stop in enumerate(route["stops"], 1)
-        for minute in [round(stop["arrival_minute"])]
+    solution = draft.solver_result or {}
+    routes = {} if solution.get("stale") else {
+        str(route["vehicle_id"]): route["stops"] for route in solution.get("routes", []) if route["feasible"]
     }
+    assignments = saved_assignments(draft)
+    details = {}
+    for vehicle in routes.keys() | draft.manual_orders.keys():
+        stops = routes.get(vehicle, [])
+        stop_keys = [stop["key"] for stop in stops]
+        manual_keys = draft.manual_orders.get(vehicle, [])
+        manual_set = set(manual_keys)
+        ordered_manual = iter(manual_keys)
+        if manual_set <= set(stop_keys):
+            order = [next(ordered_manual) if key in manual_set else key for key in stop_keys]
+        else:
+            order = manual_keys + [key for key in stop_keys if key not in manual_set]
+        if manual_keys:
+            order_set = set(order)
+            order.extend(key for key, assigned in assignments.items() if str(assigned) == vehicle and key not in order_set)
+        for index, key in enumerate(order, 1):
+            entry = {"sequence": index}
+            if order == stop_keys:
+                minute = round(stops[index - 1]["arrival_minute"])
+                entry["arrival"] = f"{minute // 60:02d}:{minute % 60:02d}"
+            details[key] = entry
+    return details
 
 
 def register_dispatch(app, database, tenant_access, development):
@@ -84,7 +113,7 @@ def register_dispatch(app, database, tenant_access, development):
 
     @app.post("/api/dispatch/{day}/shadow")
     def shadow(day: date, body: ShadowRequest, scope: Scope, db: DB):
-        if not development or scope.role != "admin" or scope.tenant != "dev-food":
+        if not development or not permits(scope.role, "dispatch_plan") or scope.tenant != "dev-food":
             raise HTTPException(403, "dispatch_policy_pending")
         key = day.isoformat()
         db.scalar(select(Tenant).where(Tenant.code == scope.tenant).with_for_update())
@@ -100,7 +129,7 @@ def register_dispatch(app, database, tenant_access, development):
         masters = {(record.kind, record.owner_scope, record.code): record for record in records}
         preferences = approved_sequences(db, scope.tenant)
         try:
-            result = run_baseline(rows, masters, draft.assignments, shadow_preferences=preferences,
+            result = run_baseline(rows, masters, draft.assignments, manual_orders=draft.manual_orders, shadow_preferences=preferences,
                                   strategies=body.strategies, day=key)
         except (OSError, SubprocessError) as exc:
             raise HTTPException(503, "solver_unavailable") from exc
@@ -180,7 +209,10 @@ def register_dispatch(app, database, tenant_access, development):
             "revision": draft.revision if draft else 0,
             "confirmed": bool(draft and draft.confirmed),
             "can_manage_shipment": development and scope.role == "admin" and scope.tenant == "dev-food",
+            "can_confirm_shipment": development and permits(scope.role, "shipment_confirm") and scope.tenant == "dev-food",
+            "can_read_picking": development and permits(scope.role, "picking_read") and scope.tenant == "dev-food",
             "assignments": {**saved_assignments(draft), **{k: v for k, v in shipped.items() if v}},
+            "manual_orders": draft.manual_orders if draft else {},
             "shipped_keys": list(shipped),
             "shipped_vehicle_ids": sorted({v for v in shipped.values() if v}),
             "solver_result": draft.solver_result if draft else None,
@@ -190,12 +222,12 @@ def register_dispatch(app, database, tenant_access, development):
             ],
             "shipments": draft_shipments(db, scope.tenant, key),
             "vehicles": [{"id": vehicle.id, "name": vehicle.name} for vehicle in vehicles],
-            "can_edit": development and scope.role == "admin" and scope.tenant == "dev-food" and not (draft and draft.confirmed),
+            "can_edit": development and permits(scope.role, "dispatch_plan") and scope.tenant == "dev-food" and not (draft and draft.confirmed),
         }
 
     @app.post("/api/dispatch/{day}/solve")
     def solve_draft(day: date, body: SolveRequest, scope: Scope, db: DB, save: bool = False):
-        if not development or scope.role != "admin" or scope.tenant != "dev-food":
+        if not development or not permits(scope.role, "dispatch_plan") or scope.tenant != "dev-food":
             raise HTTPException(403, "dispatch_policy_pending")
         if save:
             db.scalar(select(Tenant).where(Tenant.code == scope.tenant).with_for_update())
@@ -218,7 +250,7 @@ def register_dispatch(app, database, tenant_access, development):
             manual = draft.assignments if draft else {}
             if body.include_manually_unassigned:
                 manual = {key: vehicle for key, vehicle in manual.items() if vehicle is not None}
-            result = run_baseline(rows, masters, manual)
+            result = run_baseline(rows, masters, manual, manual_orders=draft.manual_orders if draft else {})
         except (OSError, SubprocessError) as exc:
             raise HTTPException(503, "solver_unavailable") from exc
         except ValueError as exc:
@@ -244,7 +276,7 @@ def register_dispatch(app, database, tenant_access, development):
 
     @app.put("/api/dispatch/{day}")
     def move_shipment(day: date, move: DraftMove, scope: Scope, db: DB):
-        if not development or scope.role != "admin" or scope.tenant != "dev-food":
+        if not development or not permits(scope.role, "dispatch_plan") or scope.tenant != "dev-food":
             raise HTTPException(403, "dispatch_policy_pending")
         db.scalar(select(Tenant).where(Tenant.code == scope.tenant).with_for_update())
         key = day.isoformat()
@@ -273,6 +305,10 @@ def register_dispatch(app, database, tenant_access, development):
             db.add(draft)
         else:
             draft.assignments = assignments
+            draft.manual_orders = {
+                vehicle: remaining for vehicle, keys in draft.manual_orders.items()
+                if (remaining := [key for key in keys if key != move.shipment_id or int(vehicle) == move.vehicle_id])
+            }
             if draft.solver_result:
                 draft.solver_result = {**draft.solver_result, "stale": True}
         db.add(Audit(
@@ -280,6 +316,57 @@ def register_dispatch(app, database, tenant_access, development):
             target=f"{key}:{move.shipment_id}", before={"vehicle_id": previous},
             after={"vehicle_id": move.vehicle_id, "revision": move.revision + 1},
         ))
+        try:
+            db.commit()
+        except (IntegrityError, StaleDataError) as exc:
+            db.rollback()
+            raise HTTPException(409, "stale_revision") from exc
+        return {"revision": draft.revision}
+
+    @app.put("/api/dispatch/{day}/order")
+    def change_order(day: date, body: DraftOrder, scope: Scope, db: DB):
+        if not development or not permits(scope.role, "dispatch_plan") or scope.tenant != "dev-food":
+            raise HTTPException(403, "dispatch_policy_pending")
+        db.scalar(select(Tenant).where(Tenant.code == scope.tenant).with_for_update())
+        key = day.isoformat()
+        draft = db.get(DispatchDraft, (scope.tenant, key))
+        if not draft or draft.revision != body.revision:
+            raise HTTPException(409, "stale_revision")
+        if draft.confirmed:
+            raise HTTPException(409, "shipment_confirmed")
+        if any(line["vehicle_id"] == body.vehicle_id for event in active_confirmations(db, scope.tenant, key)
+               for line in event.actuals):
+            raise HTTPException(409, "shipment_vehicle_dispatched")
+        vehicle = db.get(Master, body.vehicle_id)
+        if not vehicle or vehicle.tenant != scope.tenant or vehicle.kind != "vehicle" or not vehicle.active:
+            raise HTTPException(422, "vehicle_unavailable")
+        keys = body.shipment_ids
+        if keys:
+            assignments = saved_assignments(draft)
+            current = {row["key"] for row in draft_shipments(db, scope.tenant, key)
+                       if assignments.get(row["key"]) == body.vehicle_id}
+            if set(keys) != current or len(keys) != len(current):
+                raise HTTPException(422, "dispatch_order_invalid")
+        vehicle_key = str(body.vehicle_id)
+        orders = dict(draft.manual_orders)
+        previous = orders.get(vehicle_key, [])
+        if previous == keys:
+            return {"revision": draft.revision}
+        if keys:
+            orders[vehicle_key] = keys
+        else:
+            orders.pop(vehicle_key, None)
+            automatic = {stop["key"] for route in (draft.solver_result or {}).get("routes", [])
+                         if route["feasible"] and route["vehicle_id"] == body.vehicle_id for stop in route["stops"]}
+            retained = {key: body.vehicle_id for key in previous if key not in automatic and key not in draft.assignments}
+            if retained:
+                draft.assignments = {**draft.assignments, **retained}
+            if draft.solver_result:
+                draft.solver_result = {**draft.solver_result, "stale": True}
+        draft.manual_orders = orders
+        db.add(Audit(tenant=scope.tenant, actor=scope.username, operation="dispatch_order",
+                     target=f"{key}:{vehicle_key}", before={"shipment_ids": previous},
+                     after={"shipment_ids": keys, "revision": body.revision + 1}))
         try:
             db.commit()
         except (IntegrityError, StaleDataError) as exc:
