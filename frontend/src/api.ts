@@ -14,6 +14,7 @@ const errorLabels: Record<string, string> = {
   operations_invalid_master: 'Tài xế hoặc xe không khả dụng.',
   operations_invalid_booking: 'Vui lòng kiểm tra điểm giao, mã đặt hẹn và khung giờ.',
   shipment_confirmed: 'Ngày giao này đã xác nhận xuất hàng.',
+  shipment_vehicle_dispatched: 'Xe hoặc lô hàng này đã xác nhận xuất hàng.',
   shipment_not_confirmed: 'Ngày giao này chưa xác nhận xuất hàng.',
   shipment_plan_stale: 'Bản điều xe đã thay đổi. Hãy chạy lại điều xe trước khi xác nhận.',
   shipment_route_violation: 'Bản điều xe có tuyến vi phạm ràng buộc.',

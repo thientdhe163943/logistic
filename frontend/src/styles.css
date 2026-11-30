@@ -9,7 +9,10 @@
   --lac-radius: 12px;
   --lac-elevation: 0 4px 18px rgb(23 40 63 / 5%);
 }
-body { margin: 0; background: var(--lac-canvas); color: var(--lac-ink); font-family: var(--jw-font-sans); }
+:root { --lac-font-ui: var(--jw-font-sans); }
+:root:lang(vi) { --lac-font-ui: 'Noto Sans Variable', 'Noto Sans', 'Segoe UI', Roboto, Arial, var(--jw-font-sans); }
+body { margin: 0; background: var(--lac-canvas); color: var(--lac-ink); font-family: var(--lac-font-ui); }
+button, input, select, textarea { font-family: inherit; }
 :focus-visible { outline: 2px solid var(--jw-color-focus); outline-offset: 3px; }
 .app-shell { display: grid; grid-template-columns: 238px minmax(0, 1fr); min-height: 100vh; }
 .app-shell.app-shell-compact { grid-template-columns: 68px minmax(0, 1fr); }
@@ -60,6 +63,85 @@ body { margin: 0; background: var(--lac-canvas); color: var(--lac-ink); font-fam
 .app-header .mobile-menu-trigger { display: none; }
 .workspace { width: 100%; max-width: 1600px; margin-inline: auto; padding: 25px clamp(16px, 3vw, 36px) 40px; }
 .screen, .screen-content, .ds-surface { min-width: 0; }
+.dispatch-calendar-toolbar, .dispatch-calendar-backlog { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border: 1px solid #d3e0ec; }
+.dispatch-calendar-toolbar { background: #eef5fa; border-radius: 8px 8px 0 0; }
+.dispatch-calendar-toolbar strong { min-width: 100px; text-align: center; color: #18578f; }
+.dispatch-calendar-filter { min-width: 160px; margin-inline-start: auto; }
+.dispatch-calendar-scroll { overflow: auto; max-height: 65vh; border-inline: 1px solid #d3e0ec; }
+.dispatch-calendar { width: 100%; min-width: 1000px; border-spacing: 0; table-layout: fixed; }
+.dispatch-calendar th, .dispatch-calendar td { padding: 8px; border-inline-end: 1px solid #dce6ef; border-block-end: 1px solid #dce6ef; }
+.dispatch-calendar thead th { position: sticky; top: 0; z-index: 2; background: #edf4fa; color: #18486e; }
+.dispatch-calendar th:first-child { position: sticky; left: 0; width: 170px; text-align: start; }
+.dispatch-calendar thead th:first-child { z-index: 3; }
+.dispatch-calendar tbody th { z-index: 1; background: #f7fafc; color: #18486e; overflow-wrap: anywhere; }
+.dispatch-calendar tbody td { height: 62px; vertical-align: top; background: white; }
+.dispatch-calendar thead button { font: inherit; background: none; border: 0; color: inherit; cursor: pointer; padding: 4px 12px; }
+.dispatch-calendar small { display: block; font-weight: normal; }
+.dispatch-calendar .is-selected { box-shadow: inset 0 -3px #2876b7; }
+.dispatch-calendar-card { display: block; width: 100%; text-align: start; color: #174970; background: #e8f3fc; border: 1px solid #bfd9ed; border-inline-start: 3px solid #2876b7; border-radius: 5px; padding: 6px; cursor: pointer; overflow-wrap: anywhere; }
+.dispatch-calendar-card.is-confirmed { color: #205536; background: #edf8f0; border-color: #83b998; }
+.dispatch-workspace { min-width: 0; }
+.dispatch-workspace:fullscreen { background: #f3f6f9; overflow: auto; padding: 16px; }
+.dispatch-board-layout { display: grid; grid-template-columns: minmax(280px, 32%) minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px; background: #f3f6f9; border: 1px solid #d1dde9; border-radius: 8px; max-height: 62vh; overflow: auto; }
+.dispatch-board-layout .vehicle-lane { grid-column: 2; }
+.dispatch-board-layout .vehicle-lane:first-child { grid-column: 1; grid-row: 1 / span 20; position: sticky; top: 0; }
+.vehicle-lane { min-width: 0; border: 1px solid #d1dde9; border-inline-start: 3px solid #0b5cad; background: #fff; border-radius: 6px; padding: 10px; }
+.vehicle-lane-drop { border-color: #258a48; box-shadow: 0 0 0 2px #b7dfc2; }
+.vehicle-lane h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: #173a5e; font-size: .95rem; }
+.vehicle-lane ul { min-height: 42px; margin: 0; padding: 0; list-style: none; display: flex; gap: 7px; overflow-x: auto; }
+.vehicle-lane li { flex: 0 0 auto; min-width: 145px; padding: 9px; border: 1px solid #c8d9e8; border-radius: 6px; background: #edf5fb; color: #174970; cursor: grab; }
+.vehicle-lane:first-child { border-inline-start-color: #64748b; background: #fff; }
+.vehicle-lane:first-child li { background: #fff; border-style: dashed; }
+.dispatch-summary-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 18px; padding: 13px 16px; margin-top: 10px; background: #fff; border: 1px solid #d1dde9; border-radius: 7px; color: #536b82; }
+.dispatch-summary-bar strong { color: #173a5e; font-size: 1.05rem; }
+.dispatch-workspace.is-fullscreen { position: fixed; inset: 0; z-index: 900; overflow: auto; background: #f3f6f9; padding: 16px; }
+.dispatch-daily-grid { display: grid; grid-template-columns: clamp(180px, 22%, 240px) minmax(0, 1fr); gap: 10px; }
+.dispatch-unassigned-panel .dispatch-panel-title { padding: 8px; font-size: .85rem; }
+.dispatch-unassigned-panel .dispatch-vehicle-row li button { grid-template-columns: 48px minmax(0, 1fr); padding: 5px 7px; font-size: .79rem; }
+.dispatch-daily-grid > section { min-width: 0; background: #fff; border: 1px solid #d1dde9; border-radius: 6px; overflow: hidden; }
+.dispatch-panel-title { margin: 0; padding: 10px 12px; font-size: .95rem; color: #123d6c; background: #eef5fa; border-bottom: 1px solid #d1dde9; }
+.dispatch-panel-scroll { max-height: 53vh; min-height: 120px; overflow: auto; }
+.dispatch-vehicle-row { min-height: 54px; display: grid; grid-template-columns: minmax(115px, 26%) minmax(0, 1fr); align-items: stretch; border-bottom: 1px solid #dce7f0; border-inline-start: 3px solid #2379bf; }
+.dispatch-unassigned-panel .dispatch-vehicle-row { display: block; min-height: 120px; border-inline-start: 0; }
+.dispatch-vehicle-row.is-drop-target { background: #e0effc; outline: 2px solid #2379bf; outline-offset: -2px; }
+.dispatch-vehicle-label { padding: 8px 10px; color: #173a5e; background: #f8fbfe; overflow-wrap: anywhere; }
+.dispatch-vehicle-label small, .dispatch-vehicle-row li small { display: block; color: #52677f; }
+.dispatch-vehicle-label .dispatch-vehicle-detail-link { display: block; height: auto; padding: 0; text-align: start; white-space: normal; font-weight: 700; }
+.dispatch-vehicle-row ul { margin: 0; padding: 6px; display: flex; gap: 6px; overflow-x: auto; list-style: none; }
+.dispatch-vehicle-row li { flex: 0 0 auto; }
+.dispatch-vehicle-row li button { display: flex; align-items: start; gap: 7px; padding: 6px 8px; text-align: start; background: #eef5fc; color: #173a5e; border: 1px solid #e1ebf5; border-radius: 5px; cursor: pointer; }
+.dispatch-vehicle-row li[draggable="true"] { cursor: grab; }
+.dispatch-vehicle-row li[draggable="true"] button { cursor: grab; user-select: none; }
+.dispatch-vehicle-row li.is-dragging { opacity: .45; }
+.dispatch-fleet-panel .dispatch-panel-scroll { display: flex; align-items: flex-end; gap: 8px; padding: 8px; max-height: none; overflow-x: auto; overflow-y: hidden; transform: scaleY(-1); }
+.dispatch-fleet-panel .dispatch-panel-scroll > .dispatch-vehicle-row { flex: 0 0 236px; transform: scaleY(-1); }
+.dispatch-fleet-panel .dispatch-vehicle-row { display: flex; flex-direction: column; min-width: 0; min-height: 230px; border: 1px solid #cbddee; border-radius: 6px; background: #f3f7fb; }
+.dispatch-fleet-panel .dispatch-vehicle-label { background: #e9f2fb; border-bottom: 1px solid #cbddee; border-radius: 5px 5px 0 0; }
+.dispatch-cargo-title { margin: 9px 8px 0; color: #52677f; font-size: .75rem; text-transform: uppercase; }
+.dispatch-fleet-panel .dispatch-vehicle-row > ul { flex-direction: column; overflow: visible; padding: 8px; }
+.dispatch-fleet-panel .dispatch-vehicle-row li button { display: grid; width: 100%; gap: 6px; background: #fff; overflow-wrap: anywhere; }
+.dispatch-cargo-metrics { width: 100%; padding-top: 6px; border-top: 1px solid #e1ebf5; font-size: .75rem; }
+.dispatch-cargo-metrics > span { display: flex; justify-content: space-between; gap: 4px; }
+.dispatch-add-cargo { align-self: stretch; margin: 0 8px 8px; min-width: 0; }
+.dispatch-add-cargo.ant-select .ant-select-selector { border-style: dashed; background: transparent; }
+.dispatch-unassigned-panel ul { flex-direction: column; padding: 0; }
+.dispatch-unassigned-panel li button { width: 100%; display: grid; grid-template-columns: 65px minmax(0, 1fr); gap: 6px; border: 0; border-bottom: 1px solid #e1ebf5; border-radius: 0; background: #fff; overflow-wrap: anywhere; }
+.dispatch-vehicle-row li button:hover { background: #e0effc; }
+.dispatch-stop-index { background: #d8eafe; color: #0b5cad; border-radius: 50%; min-width: 18px; text-align: center; }
+.dispatch-fleet-panel .ant-pagination { padding: 8px 12px; justify-content: flex-end; }
+.dispatch-view-switch { margin-inline-start: auto; flex-wrap: wrap; }
+.dispatch-summary-bar { position: sticky; bottom: 0; z-index: 2; }
+@media (max-width: 760px) { .dispatch-daily-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .dispatch-board-layout { grid-template-columns: 1fr; max-height: none; } .dispatch-board-layout .vehicle-lane, .dispatch-board-layout .vehicle-lane:first-child { grid-column: 1; grid-row: auto; position: static; } }
+.dispatch-calendar-backlog { background: #fffaf0; border-top: 2px solid #dfa93a; border-radius: 0 0 8px 8px; }
+.dispatch-calendar-pagination { display: flex; justify-content: flex-end; padding: 8px 12px; border-inline: 1px solid #d3e0ec; }
+.dispatch-status-strip { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 10px 12px; border-inline: 1px solid #d3e0ec; background: #fff; color: #536b82; font-size: .82rem; }
+.dispatch-day-summary { margin-block: 10px; border: 1px solid #d3e0ec; border-radius: 6px; }
+.dispatch-status-strip strong { color: #173a5e; font-size: 1rem; margin-inline-end: 3px; }
+.dispatch-legend { display: inline-flex; align-items: center; gap: 5px; }
+.dispatch-legend i { width: 10px; height: 10px; display: inline-block; border-radius: 2px; border: 1px dashed #0b5cad; background: #fff; }
+.dispatch-legend i.is-assigned { border-style: solid; background: #e8f3fc; }
+.dispatch-legend i.is-complete { border-color: #258a48; background: #e8f5ec; }
 .page-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
 .page-context { color: var(--lac-muted); font-weight: 650; font-size: .79rem; }
 .page-heading h1 { margin: 4px 0 0; font-size: clamp(1.55rem, 2.5vw, 2.05rem); line-height: 1.24; letter-spacing: -.035em; }
@@ -142,6 +224,40 @@ h2 { font-size: var(--jw-font-size-heading); }
 .warehouse-tree summary { cursor: pointer; font-weight: 650; }
 .warehouse-tree .ant-tree { margin-top: 9px; max-height: 420px; overflow: auto; }
 .warehouse-workspace { min-width: 0; }
+.warehouse-layout[hidden] { display: none; }
+.warehouse-map { min-width: 0; color: #173a5e; background: #f3f7fb; border: 1px solid #ccdceb; border-radius: 7px; }
+.warehouse-map-expanded { position: fixed; inset: 0; z-index: 900; overflow: auto; padding: 12px; }
+.warehouse-map-header, .warehouse-map-toolbar, .warehouse-map-legend, .warehouse-map-summary { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; background: #fff; border-bottom: 1px solid #ccdceb; }
+.warehouse-map-header { background: #eaf3fa; }
+.warehouse-map-header h2 { margin: 0 auto 0 0; font-size: 1.1rem; }
+.warehouse-map-toolbar .ant-select { min-width: 105px; max-width: min(100%, 250px); }
+.warehouse-map-toolbar .ant-input-affix-wrapper { flex: 1 1 205px; width: auto; }
+.warehouse-map-legend span { display: inline-flex; align-items: center; gap: 5px; font-size: .79rem; }
+.warehouse-map-legend i { width: 20px; height: 12px; border: 1px solid var(--warehouse-cell-border, #cbd5e1); background: var(--warehouse-cell-bg, white); border-radius: 3px; }
+.warehouse-map-zoom { margin-inline-start: auto; }
+.warehouse-map-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(205px, 22%); gap: 8px; padding: 8px; align-items: start; }
+.warehouse-floor-stack { display: grid; gap: 8px; min-width: 0; }
+.warehouse-floor, .warehouse-position-detail { background: #fff; border: 1px solid #ccdceb; border-radius: 6px; min-width: 0; }
+.warehouse-floor summary, .warehouse-position-detail h3 { background: #eaf3fa; font-weight: 700; padding: 8px 10px; margin: 0; border-radius: 5px 5px 0 0; }
+.warehouse-floor-stats { display: flex; gap: 5px 14px; flex-wrap: wrap; font-size: .78rem; padding: 6px 10px; }
+.warehouse-racks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 8px; padding: 8px; }
+.warehouse-racks section { min-width: 0; border: 1px solid #d9e6f2; border-radius: 5px; padding: 4px; }
+.warehouse-racks h3 { font-size: .8rem; text-align: center; background: #eaf3fa; margin: 0 0 4px; padding: 4px; }
+.warehouse-cells { display: grid; gap: 4px; }
+.warehouse-cells button { min-width: 0; overflow-wrap: anywhere; font-size: .71rem; border-radius: 3px; border: 1px solid var(--warehouse-cell-border, #cbd5e1); background: var(--warehouse-cell-bg, #fff); color: #173a5e; cursor: pointer; }
+.warehouse-cells button:hover, .warehouse-cells button[aria-pressed="true"] { outline: 2px solid #0b5cad; outline-offset: -2px; }
+.warehouse-cell-occupied { --warehouse-cell-bg: #bfdbfe; --warehouse-cell-border: #60a5fa; }
+.warehouse-cell-near { --warehouse-cell-bg: #fef3c7; --warehouse-cell-border: #d68c03; }
+.warehouse-cell-full { --warehouse-cell-bg: #fecaca; --warehouse-cell-border: #ef4444; }
+.warehouse-cell-inactive { --warehouse-cell-bg: #e5e7eb; --warehouse-cell-border: #9ca3af; }
+.warehouse-position-detail { position: sticky; top: 8px; padding: 0 8px 8px; overflow-wrap: anywhere; }
+.warehouse-position-detail h3 { margin: 0 -8px 8px; font-size: .9rem; }
+.warehouse-position-detail ul { max-height: 38vh; overflow: auto; padding: 0; list-style: none; }
+.warehouse-position-detail li { border-top: 1px solid #d9e6f2; padding: 6px 0; }
+.warehouse-position-detail small { display: block; margin-block: 2px; }
+.warehouse-map-summary { position: sticky; bottom: 0; z-index: 1; font-size: .8rem; border-top: 1px solid #ccdceb; }
+.warehouse-map-caption { display: block; padding: 4px 10px; }
+@media (max-width: 760px) { .warehouse-map-body { grid-template-columns: minmax(0, 1fr); } .warehouse-position-detail { position: static; } }
 .warehouse-workspace .toolbar:first-child { margin-top: 0; }
 .dispatch-board-layout {
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(11rem, 21rem);

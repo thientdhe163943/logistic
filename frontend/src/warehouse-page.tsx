@@ -1,10 +1,11 @@
 import { BusinessDialog, DetailDrawer, FormSelect } from './design-system';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Form, Input, Table, Tree } from 'antd';
 import { useState } from 'react';
 import { api, errorMessage } from './api';
 import { useLanguage } from './localization';
 import { WarehouseAnalysis } from './warehouse-analysis';
+import { WarehouseMap, type LocationNode } from './warehouse-map';
 
 type MasterOptions = { items: { id: number; code: string; name: string; owner_scope: string }[] };
 type Receipt = {
@@ -18,13 +19,14 @@ type ReceiptForm = {
 type Daily = { product_id: number; owner: string; opening: string; inbound: string; outbound: string; reversal: string; closing: string };
 type Movements = { receipt: { reference: string; lot: string; received_on: string; quantity: string }; has_more: boolean;
   items: { id: number; day: string; kind: string; quantity: string; shipment_key: string; actor: string }[] };
-type LocationNode = { id: number; code: string; name: string; active: boolean; children: LocationNode[] };
 function treeItems(nodes: LocationNode[]): { key: number; title: string; children: ReturnType<typeof treeItems> }[] {
   return nodes.map(node => ({ key: node.id, title: `${node.code} · ${node.name}`, children: treeItems(node.children) }));
 }
 
 export function WarehousePage({ tenant, day }: { tenant: string; day: string }) {
   const { t } = useLanguage();
+  const client = useQueryClient();
+  const [mode, setMode] = useState<'map' | 'table'>('map');
   const [filter, setFilter] = useState('');
   const [node, setNode] = useState<number>();
   const [analysis, setAnalysis] = useState(false);
@@ -66,7 +68,7 @@ export function WarehousePage({ tenant, day }: { tenant: string; day: string }) 
       });
       form.resetFields();
       setOffset(0);
-      await stock.refetch();
+      await Promise.all([stock.refetch(), client.invalidateQueries({ queryKey: ['warehouse-map-stock', tenant] })]);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -76,11 +78,20 @@ export function WarehousePage({ tenant, day }: { tenant: string; day: string }) 
   const failure = stock.error ?? products.error ?? locations.error;
   return <>
     <Alert type="info" message={t('Sổ kho phát triển. Tồn khả dụng đã trừ xuất kho và cộng hoàn kho.')} />
-    <Button onClick={() => setAnalysis(true)}>{t('Phân tích kho')}</Button>
+    <div className="toolbar">
+      <Button type={mode === 'map' ? 'primary' : 'default'} onClick={() => setMode('map')}>{t('Sơ đồ kho theo tầng')}</Button>
+      <Button type={mode === 'table' ? 'primary' : 'default'} onClick={() => setMode('table')}>{t('Danh sách tồn kho')}</Button>
+      <Button onClick={() => setAnalysis(true)}>{t('Phân tích kho')}</Button>
+    </div>
+    {mode === 'map' && (tree.error ? <Alert type="error" message={t(errorMessage(tree.error))}
+      action={<Button onClick={() => void tree.refetch()}>{t('Thử lại')}</Button>} /> : tree.data ?
+      <WarehouseMap tenant={tenant} roots={tree.data} onHistory={id => { setMovementOffset(0); setReceipt(id); }}
+        onInventory={id => { setFilter(''); setNode(id); setOffset(0); setMode('table'); }} /> :
+      <p role="status">{t('Đang tải sơ đồ kho…')}</p>)}
     <BusinessDialog open={analysis} title={t('Phân tích kho')} onCancel={() => setAnalysis(false)} footer={null} width={960}>
       {analysis && <WarehouseAnalysis tenant={tenant} day={day} canReview={stock.data?.can_receive === true} />}
     </BusinessDialog>
-    <div className="warehouse-layout">
+    <div className="warehouse-layout" hidden={mode !== 'table'}>
     <details open className="warehouse-tree">
       <summary>{t('Cây vị trí kho')}</summary>
       {tree.error && <Alert type="error" message={t(errorMessage(tree.error))} />}

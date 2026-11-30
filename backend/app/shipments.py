@@ -11,7 +11,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from app.db import Audit, DispatchDraft, Master, Membership, ShipmentEvent, StockMovement, StockReceipt, Tenant
 from app.domain.billing import monthly_charges
-from app.dispatch import document_route_details, draft_shipments, saved_assignments
+from app.dispatch import active_confirmations, document_route_details, draft_shipments, saved_assignments
 from app.domain.freight import amount, freight_preview, weight_tariff
 from app.domain.routing import road_distance, vendor_match
 from app.domain.shipment_units import shipment_units
@@ -26,6 +26,7 @@ class LifecycleRequest(BaseModel):
     revision: int = Field(ge=1)
     accept_alternative_lot: bool = False
     reason: str = Field(default="", max_length=500)
+    vehicle_id: int | None = Field(default=None, gt=0)
 
 
 def otsuka_distance(line, store, masters):
@@ -113,15 +114,19 @@ def price_shipment_lines(lines, masters):
                 line["freight"].update(status="grouped", amount="0", group_charged_on=first["key"])
 
 
-def confirmation_snapshot(db, tenant, day, draft, accept_alternative_lot):
-    lines = draft_shipments(db, tenant, day)
+def confirmation_snapshot(db, tenant, day, draft, accept_alternative_lot, vehicle_id=None):
+    shipped = {line["key"] for event in active_confirmations(db, tenant, day) for line in event.actuals}
     assignments = saved_assignments(draft)
+    lines = [line for line in draft_shipments(db, tenant, day) if line["key"] not in shipped
+             and (vehicle_id is None or assignments.get(line["key"]) == vehicle_id)]
+    keys = {line["key"] for line in lines}
     solver = draft.solver_result or {}
     external = {item["key"]: item for item in solver.get("external_assignments", [])
-                if item["key"] not in draft.assignments}
-    if solver.get("stale") and (external or set(assignments) - draft.assignments.keys()):
+                if item["key"] in keys and item["key"] not in draft.assignments}
+    if solver.get("stale") and (external or (keys & assignments.keys()) - draft.assignments.keys()):
         raise HTTPException(409, "shipment_plan_stale")
-    if any(not route["feasible"] for route in solver.get("routes", [])) and not solver.get("stale"):
+    if any(not route["feasible"] and (vehicle_id is None or route["vehicle_id"] == vehicle_id)
+           for route in solver.get("routes", [])) and not solver.get("stale"):
         raise HTTPException(422, "shipment_route_violation")
     vehicles = {vehicle.id: vehicle for vehicle in db.scalars(select(Master).where(
         Master.tenant == tenant, Master.kind == "vehicle", Master.active,
@@ -129,7 +134,8 @@ def confirmation_snapshot(db, tenant, day, draft, accept_alternative_lot):
     if not lines or any((line["key"] not in external and assignments.get(line["key"]) not in vehicles)
                         for line in lines):
         raise HTTPException(422, "shipment_unassigned")
-    allocations = {row["key"]: row for row in picking_preview(db, tenant, day, draft, external_keys=external)}
+    allocations = {row["key"]: row for row in picking_preview(
+        db, tenant, day, draft, external_keys=external, shipment_keys=keys)}
     if any(row["warnings"] or Decimal(row["shortage"]) > 0
            or any(Decimal(pick["quantity"]).quantize(Decimal("0.001")) != Decimal(pick["quantity"])
                   for pick in row["picks"]) for row in allocations.values()):
@@ -254,6 +260,8 @@ def register_shipments(app, database, tenant_access, development):
     def lifecycle(day: date, operation: Literal["confirm", "undo"], body: LifecycleRequest, scope: Scope, db: DB):
         if not development or scope.role != "admin" or scope.tenant != "dev-food":
             raise HTTPException(403, "shipment_policy_pending")
+        if operation == "undo" and body.vehicle_id is not None:
+            raise HTTPException(422, "shipment_vehicle_undo_unsupported")
         key = day.isoformat()
         db.scalar(select(Tenant).where(Tenant.code == scope.tenant).with_for_update())
         prior = db.scalar(select(ShipmentEvent).where(
@@ -261,7 +269,12 @@ def register_shipments(app, database, tenant_access, development):
             ShipmentEvent.source_revision == body.revision,
         ))
         if prior and prior.kind == operation:
-            return {"event_id": prior.id, "revision": prior.source_revision + 1, "policy": POLICY}
+            entry = db.scalar(select(Audit).where(
+                Audit.tenant == scope.tenant, Audit.target == key,
+                Audit.operation == f"shipment_{operation}", Audit.after["event_id"].as_integer() == prior.id,
+            ))
+            if (entry.after.get("vehicle_id") if entry and entry.after else None) == body.vehicle_id:
+                return {"event_id": prior.id, "revision": prior.source_revision + 1, "policy": POLICY}
         draft = db.get(DispatchDraft, (scope.tenant, key))
         if not draft or draft.revision != body.revision:
             raise HTTPException(409, "stale_revision")
@@ -271,7 +284,11 @@ def register_shipments(app, database, tenant_access, development):
         previous = None if confirming else latest_confirmation(db, scope.tenant, key)
         if not confirming and not previous:
             raise HTTPException(409, "shipment_not_confirmed")
-        lines = confirmation_snapshot(db, scope.tenant, key, draft, body.accept_alternative_lot) if confirming else []
+        if body.vehicle_id is not None and any(line["vehicle_id"] == body.vehicle_id
+                for event in active_confirmations(db, scope.tenant, key) for line in event.actuals):
+            raise HTTPException(409, "shipment_vehicle_dispatched")
+        lines = confirmation_snapshot(db, scope.tenant, key, draft, body.accept_alternative_lot,
+                                      body.vehicle_id) if confirming else []
         resource_lines = lines if confirming else previous.actuals
         vehicle_ids = {line["vehicle_id"] for line in resource_lines if line.get("vehicle_id")}
         driver_ids = {identity for line in resource_lines for identity in (
@@ -307,10 +324,12 @@ def register_shipments(app, database, tenant_access, development):
                 db.add_all(StockMovement(event_id=event.id, shipment_key=movement.shipment_key,
                                          receipt_id=movement.receipt_id, delta=-movement.delta,
                                          reverses_id=movement.id) for movement in movements)
-            draft.confirmed = confirming
+            draft.confirmed = confirming and body.vehicle_id is None
+            draft.revision += 1
             db.add(Audit(tenant=scope.tenant, actor=scope.username, operation=f"shipment_{operation}", target=key,
                          before={"confirmed": not confirming}, after={
-                             "confirmed": confirming, "event_id": event.id, "policy": POLICY,
+                             "confirmed": draft.confirmed, "event_id": event.id, "policy": POLICY,
+                             "vehicle_id": body.vehicle_id,
                              "reason": body.reason, "alternative_lot_accepted": body.accept_alternative_lot,
                          }))
             db.commit()

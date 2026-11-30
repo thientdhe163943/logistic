@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
 from app.db import Audit, DispatchDraft, Master, Membership, ShipmentEvent, StockMovement, StockReceipt, Tenant
-from app.dispatch import draft_shipments, saved_assignments
+from app.dispatch import active_confirmations, draft_shipments, saved_assignments
 from app.domain.allocation import StockLot, allocate_pick
 from app.warehouse_hierarchy import hierarchy
 
@@ -41,9 +41,11 @@ class ReceiptInput(BaseModel):
     quantity: Decimal = Field(gt=0, max_digits=18, decimal_places=3)
 
 
-def picking_preview(db, tenant, day, draft, *, external_keys=()):
+def picking_preview(db, tenant, day, draft, *, external_keys=(), shipment_keys=None):
     assignments = saved_assignments(draft)
     eligible_keys = assignments.keys() | set(external_keys)
+    if shipment_keys is not None:
+        eligible_keys &= shipment_keys
     if not eligible_keys:
         return []
     movement = movement_totals(db, tenant)
@@ -119,10 +121,12 @@ def register_warehouse(app, database, tenant_access, development):
         draft = db.get(DispatchDraft, (scope.tenant, key))
         if revision != (draft.revision if draft else 0):
             raise HTTPException(409, "stale_revision")
-        if draft and draft.confirmed:
-            event = latest_confirmation(db, scope.tenant, key)
-            return [row["allocation"] for row in event.actuals if row.get("allocation")]
-        return picking_preview(db, scope.tenant, key, draft) if draft else []
+        actuals = {row["key"]: row for event in active_confirmations(db, scope.tenant, key) for row in event.actuals}
+        picks = [row["allocation"] for row in actuals.values() if row.get("allocation")]
+        if draft and not draft.confirmed:
+            pending = {row["key"] for row in draft_shipments(db, scope.tenant, key)} - actuals.keys()
+            picks.extend(picking_preview(db, scope.tenant, key, draft, shipment_keys=pending))
+        return picks
 
     @app.get("/api/warehouse/hierarchy")
     def tree(scope: Scope, db: DB):

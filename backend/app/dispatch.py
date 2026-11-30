@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
-from app.db import Audit, DispatchDraft, ImportBatch, Master, Membership, Tenant, timestamp
+from app.db import Audit, DispatchDraft, ImportBatch, Master, Membership, ShipmentEvent, Tenant, timestamp
 from app.automatic_dispatch import run_baseline
 from app.learning import approved_sequences
 
@@ -23,6 +23,7 @@ class DraftMove(BaseModel):
 
 class SolveRequest(BaseModel):
     revision: int = Field(ge=0)
+    include_manually_unassigned: bool = False
 
 
 class ShadowRequest(SolveRequest):
@@ -54,6 +55,16 @@ def saved_assignments(draft):
     }
     assignments.update(draft.assignments)
     return {key: vehicle for key, vehicle in assignments.items() if vehicle is not None}
+
+
+def active_confirmations(db, tenant, day):
+    reverted = select(ShipmentEvent.reverses_id).where(
+        ShipmentEvent.tenant == tenant, ShipmentEvent.day == day, ShipmentEvent.reverses_id.is_not(None),
+    )
+    return list(db.scalars(select(ShipmentEvent).where(
+        ShipmentEvent.tenant == tenant, ShipmentEvent.day == day, ShipmentEvent.kind == "confirm",
+        ShipmentEvent.id.not_in(reverted),
+    ).order_by(ShipmentEvent.id)))
 
 
 def document_route_details(draft):
@@ -163,11 +174,15 @@ def register_dispatch(app, database, tenant_access, development):
         vehicles = db.scalars(select(Master).where(
             Master.tenant == scope.tenant, Master.kind == "vehicle", Master.active,
         ).order_by(Master.code))
+        shipped = {line["key"]: line["vehicle_id"] for event in active_confirmations(db, scope.tenant, key)
+                   for line in event.actuals}
         return {
             "revision": draft.revision if draft else 0,
             "confirmed": bool(draft and draft.confirmed),
             "can_manage_shipment": development and scope.role == "admin" and scope.tenant == "dev-food",
-            "assignments": saved_assignments(draft),
+            "assignments": {**saved_assignments(draft), **{k: v for k, v in shipped.items() if v}},
+            "shipped_keys": list(shipped),
+            "shipped_vehicle_ids": sorted({v for v in shipped.values() if v}),
             "solver_result": draft.solver_result if draft else None,
             "external_assignments": [
                 assignment for assignment in ((draft.solver_result or {}).get("external_assignments", []) if draft else [])
@@ -190,13 +205,20 @@ def register_dispatch(app, database, tenant_access, development):
             raise HTTPException(409, "shipment_confirmed")
         if body.revision != (draft.revision if draft else 0):
             raise HTTPException(409, "stale_revision")
-        rows = draft_shipments(db, scope.tenant, key)
+        shipped = {line["key"]: line["vehicle_id"] for event in active_confirmations(db, scope.tenant, key)
+                   for line in event.actuals}
+        closed_vehicles = set(shipped.values()) - {None}
+        rows = [row for row in draft_shipments(db, scope.tenant, key) if row["key"] not in shipped]
         records = db.scalars(select(Master).where(Master.tenant == scope.tenant, Master.active))
-        masters = {(record.kind, record.owner_scope, record.code): record for record in records}
+        masters = {(record.kind, record.owner_scope, record.code): record for record in records
+                   if record.kind != "vehicle" or record.id not in closed_vehicles}
         if not rows:
             raise HTTPException(422, "dispatch_shipments_required")
         try:
-            result = run_baseline(rows, masters, draft.assignments if draft else {})
+            manual = draft.assignments if draft else {}
+            if body.include_manually_unassigned:
+                manual = {key: vehicle for key, vehicle in manual.items() if vehicle is not None}
+            result = run_baseline(rows, masters, manual)
         except (OSError, SubprocessError) as exc:
             raise HTTPException(503, "solver_unavailable") from exc
         except ValueError as exc:
@@ -207,6 +229,8 @@ def register_dispatch(app, database, tenant_access, development):
             draft = DispatchDraft(tenant=scope.tenant, day=key, assignments={})
             db.add(draft)
         draft.solver_result = result
+        if body.include_manually_unassigned:
+            draft.assignments = manual
         # Force a revision even when a deterministic rerun yields an identical result.
         draft.revision = (draft.revision or 0) + 1
         db.add(Audit(tenant=scope.tenant, actor=scope.username, operation="solver_baseline",
@@ -231,6 +255,10 @@ def register_dispatch(app, database, tenant_access, development):
             raise HTTPException(409, "stale_revision")
         if not any(row["key"] == move.shipment_id for row in draft_shipments(db, scope.tenant, key)):
             raise HTTPException(404, "shipment_not_found")
+        shipped = [line for event in active_confirmations(db, scope.tenant, key) for line in event.actuals]
+        if any(line["key"] == move.shipment_id or (move.vehicle_id is not None and line["vehicle_id"] == move.vehicle_id)
+               for line in shipped):
+            raise HTTPException(409, "shipment_vehicle_dispatched")
         if move.vehicle_id is not None:
             vehicle = db.get(Master, move.vehicle_id)
             if not vehicle or vehicle.tenant != scope.tenant or vehicle.kind != "vehicle" or not vehicle.active:

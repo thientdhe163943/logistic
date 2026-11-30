@@ -15,9 +15,9 @@ from reportlab.platypus import LongTable, PageBreak, Paragraph, SimpleDocTemplat
 from sqlalchemy import func, select
 
 from app.db import DispatchDraft, Master, Membership, ShipmentEvent, StockMovement, StockReceipt
-from app.dispatch import document_route_details, draft_shipments, saved_assignments
+from app.dispatch import active_confirmations, document_route_details, draft_shipments, saved_assignments
 from app.domain.freight import amount
-from app.warehouse import latest_confirmation, picking_preview
+from app.warehouse import picking_preview
 
 TEMPLATES = {
     "forklift": ("リフトマン用", "owner"),
@@ -44,23 +44,28 @@ def resolve_lines(db, tenant, day, confirmation_id):
         if not event or event.tenant != tenant or event.day != day or event.kind != "confirm":
             raise HTTPException(404, "document_source_not_found")
     else:
-        event = latest_confirmation(db, tenant, day) if draft and draft.confirmed else None
+        event = None
     if event:
         reversed_id = db.scalar(select(ShipmentEvent.id).where(
             ShipmentEvent.tenant == tenant, ShipmentEvent.reverses_id == event.id,
         ))
         return event.actuals, "確定取消済み" if reversed_id else "確定済み", event.id, None
 
-    rows = draft_shipments(db, tenant, day)
+    confirmations = active_confirmations(db, tenant, day)
+    actuals = {row["key"]: row for confirmation in confirmations for row in confirmation.actuals}
+    if draft and draft.confirmed and confirmations:
+        return list(actuals.values()), "確定済み", confirmations[-1].id if len(confirmations) == 1 else None, None
+    rows = [row for row in draft_shipments(db, tenant, day) if row["key"] not in actuals]
     assignments = saved_assignments(draft)
     external = {item["key"]: item for item in ((draft.solver_result or {}).get("external_assignments", []) if draft else [])
                 if item["key"] not in draft.assignments}
     vehicles = {row.id: row for row in db.scalars(select(Master).where(
         Master.tenant == tenant, Master.kind == "vehicle",
     ))}
-    picks = {row["key"]: row for row in picking_preview(db, tenant, day, draft, external_keys=external)} if draft else {}
+    picks = {row["key"]: row for row in picking_preview(db, tenant, day, draft, external_keys=external,
+                                                       shipment_keys={row["key"] for row in rows})} if draft else {}
     details = document_route_details(draft)
-    return [
+    return list(actuals.values()) + [
         {**row, **details.get(row["key"], {}), "vehicle": vehicle.name if (vehicle := vehicles.get(assignments.get(row["key"]))) else None,
          "driver": vehicle.attributes.get("driver") if vehicle else None, "vehicle_id": vehicle.id if vehicle else None,
          "external": external.get(row["key"]), "allocation": picks.get(row["key"])}

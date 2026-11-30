@@ -14,8 +14,8 @@ type Document = {
   }[] }[];
 };
 
-export function DocumentPanel({ tenant, day, vehicles }: {
-  tenant: string; day: string; vehicles: { id: number; name: string }[];
+export function DocumentPanel({ tenant, day, vehicles, fixedVehicleId }: {
+  tenant: string; day: string; vehicles: { id: number; name: string }[]; fixedVehicleId?: number;
 }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -28,7 +28,8 @@ export function DocumentPanel({ tenant, day, vehicles }: {
     queryFn: () => api<Catalog>('/documents', tenant) });
   const params = new URLSearchParams();
   if (owner) params.set('owner', owner);
-  if (vehicle !== undefined && template !== 'otsuka-stock') params.set('vehicle_id', String(vehicle));
+  const vehicleId = fixedVehicleId ?? vehicle;
+  if (vehicleId !== undefined && template !== 'otsuka-stock') params.set('vehicle_id', String(vehicleId));
   const path = `/documents/${day}/${template}?${params}`;
   const preview = useQuery({ queryKey: ['document-preview', tenant, path], enabled: open && Boolean(day),
     queryFn: () => api<Document>(path, tenant) });
@@ -42,7 +43,7 @@ export function DocumentPanel({ tenant, day, vehicles }: {
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${template}-${day}.pdf`;
+      link.download = `${template}-${day}${vehicleId !== undefined && template !== 'otsuka-stock' ? `-vehicle-${vehicleId}` : ''}.pdf`;
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
@@ -59,10 +60,12 @@ export function DocumentPanel({ tenant, day, vehicles }: {
         onClick={() => void download()}>{t('Tải PDF')}</Button>}>
       <Space wrap>
         <Select aria-label={t('Loại chứng từ')} value={template} onChange={setTemplate}
-          loading={query.isFetching} options={query.data?.map(item => ({ value: item.key, label: item.title }))} />
+          loading={query.isFetching} options={query.data?.filter(item => fixedVehicleId === undefined || item.key !== 'otsuka-stock')
+            .map(item => ({ value: item.key, label: item.title }))} />
         <Input aria-label={t('Chủ hàng')} placeholder={t('Mã chủ hàng')} maxLength={80}
           onChange={event => setOwner(event.target.value.trim())} />
-        {template !== 'otsuka-stock' && <Select aria-label={t('Xe')} placeholder={t('Xe')} allowClear
+        {fixedVehicleId !== undefined && <strong>{vehicles.find(item => item.id === fixedVehicleId)?.name}</strong>}
+        {fixedVehicleId === undefined && template !== 'otsuka-stock' && <Select aria-label={t('Xe')} placeholder={t('Xe')} allowClear
           value={vehicle} onChange={setVehicle}
           options={vehicles.map(item => ({ value: item.id, label: item.name }))} />}
       </Space>

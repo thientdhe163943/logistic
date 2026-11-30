@@ -10,7 +10,7 @@ import viVN from 'antd/locale/vi_VN';
 import jaJP from 'antd/locale/ja_JP';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { api, ApiError, errorMessage } from './api';
 import { DispatchPage, LoadingPage } from './dispatch-page';
 import { ActualsPage, BillingPage } from './actuals-page';
@@ -37,6 +37,7 @@ const groups = [
   { label: 'Tài chính', entries: [['billing', 'Hóa đơn', BankOutlined], ['incidents', 'Hư hỏng và bảo hiểm', AuditOutlined]] },
   { label: 'Quản trị', entries: [['resources', 'Tài nguyên dùng chung', TeamOutlined], ['masters', 'Danh mục và cài đặt', SettingOutlined]] },
 ] as const;
+const routeEntries = groups.flatMap<(typeof groups)[number]['entries'][number]>(group => group.entries);
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const accent = getComputedStyle(document.documentElement).getPropertyValue('--jw-color-accent').trim();
@@ -113,12 +114,26 @@ function Login({ reload }: { reload?: () => Promise<unknown> }) {
 
 function App() {
   const { language, t } = useLanguage();
+  const location = useLocation();
+  const navigate = useNavigate();
   const identity = useQuery({ queryKey: ['identity'], queryFn: () => api<Identity>('/me') });
   const [tenantCode, setTenantCode] = useState('');
   const [day, setDay] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(new Date()));
   const [notice, setNotice] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [compact, setCompact] = useState(false);
+  const activePath = location.pathname.split('/').filter(Boolean)[0] ?? 'overview';
+  const [visitedScreens, setVisitedScreens] = useState<string[]>(() => {
+    const initialPath = window.location.pathname.split('/').filter(Boolean)[0] ?? 'overview';
+    return routeEntries.some(([path]) => path === initialPath) ? [initialPath] : ['overview'];
+  });
+  useEffect(() => {
+    if (location.pathname === '/' || !routeEntries.some(([path]) => path === activePath)) {
+      navigate('/overview', { replace: true });
+      return;
+    }
+    setVisitedScreens(previous => previous.includes(activePath) ? previous : [...previous, activePath]);
+  }, [activePath, location.pathname, navigate]);
   if (identity.isPending) return <Spin fullscreen />;
   if (identity.error instanceof ApiError && identity.error.status === 401) return <Login reload={identity.refetch} />;
   if (!identity.data) return <main><Alert type="error" showIcon message={t("Không thể kết nối.")} action={<Button onClick={() => identity.refetch()}>{t("Thử lại")}</Button>} /></main>;
@@ -161,14 +176,19 @@ function App() {
     </header>
     <main className="workspace" id="workspace" tabIndex={-1}>
       {notice && <Alert type="error" message={t(notice)} showIcon />}
-      {!tenant ? <Alert type="warning" message={t("Bạn chưa được cấp quyền vào đơn vị nào.")} /> : <Routes>
-        {groups.flatMap(group => group.entries.map(([path, label]) => <Route key={path} path={path} element={<section className="screen" key={tenant.code}>
+      {!tenant ? <Alert type="warning" message={t("Bạn chưa được cấp quyền vào đơn vị nào.")} /> : visitedScreens.map(visitedPath => {
+        const entry = routeEntries.find(([path]) => path === visitedPath);
+        if (!entry) return null;
+        const [path, label] = entry;
+        const group = groups.find(candidate => candidate.entries.some(([candidatePath]) => candidatePath === path));
+        if (!group) return null;
+        return <section key={`${tenant.code}:${path}`} className="screen" style={{ display: path === activePath ? undefined : 'none' }}>
           <PageHeading title={t(label)} section={t(group.label)} />
           <div className={path === 'overview' ? undefined : 'screen-content'}>
           {path === 'overview' ? <Dashboard tenant={tenant.code} day={day} />
             : path === 'masters' ? <Masters tenant={tenant.code} canEdit={tenant.role === 'admin'} />
             : path === 'import' ? <ImportPage tenant={tenant.code} day={day} canImport={tenant.code === 'dev-food' && tenant.role === 'admin'} />
-            : path === 'dispatch' ? <DispatchPage key={day} tenant={tenant.code} day={day} />
+            : path === 'dispatch' ? <DispatchPage tenant={tenant.code} day={day} onDayChange={setDay} />
             : path === 'loading' ? <LoadingPage key={day} tenant={tenant.code} day={day} />
             : path === 'locations' ? <WarehousePage tenant={tenant.code} day={day} />
             : path === 'inventory' ? <DailyInventoryPage tenant={tenant.code} day={day} />
@@ -180,9 +200,8 @@ function App() {
               kind={path} canEdit={tenant.role === 'admin' && ['dev-food', 'dev-pharma'].includes(tenant.code)} />
             : <BillingPage tenant={tenant.code} day={day} />}
           </div>
-        </section>} />))}
-        <Route path="*" element={<Navigate to="/overview" replace />} />
-      </Routes>}
+        </section>;
+      })}
     </main>
     </div>
   </div>;
@@ -197,7 +216,7 @@ function LocalizedApp() {
   }, [language, title]);
   return <ConfigProvider locale={language === 'ja' ? jaJP : viVN} componentSize="middle" button={{ autoInsertSpace: false }}
     form={{ validateMessages: { required: t('Vui lòng nhập ${label}.') } }} theme={{
-    token: { colorPrimary: accent, fontFamily: 'var(--jw-font-sans)', borderRadius: 8, controlHeight: 36,
+    token: { colorPrimary: accent, fontFamily: 'var(--lac-font-ui)', borderRadius: 8, controlHeight: 36,
       colorText: '#17283f', colorTextDescription: '#51657e', colorBorder: '#dbe3ed' },
     components: {
       Table: { headerBg: '#f2f6fb', headerColor: '#344b67', rowHoverBg: '#f5f9fe', cellPaddingBlockSM: 10 },

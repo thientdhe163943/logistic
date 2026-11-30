@@ -1,6 +1,7 @@
 import { useLanguage } from './localization';
-import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Checkbox, Input, Select, Space, Table, Tag } from 'antd';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AppstoreOutlined, CarOutlined, UnorderedListOutlined } from '@ant-design/icons';
+import { Alert, Button, Checkbox, Input, Progress, Select, Space, Table, Tag } from 'antd';
 import { useState } from 'react';
 import { api, ApiError, errorMessage } from './api';
 import { DispatchMap } from './dispatch-map';
@@ -10,7 +11,7 @@ import { DocumentPanel } from './document-panel';
 import { BusinessDialog, DetailDrawer, Surface } from './design-system';
 
 type Shipment = { key: string; owner: string; store_name: string; store_code: string; product_code: string;
-  lot: string; quantity: string; weight: string | null };
+  lot: string; quantity: string; weight: string | null; saisu?: string | null; kanzan?: string | null };
 type PickingLine = {
   key: string; product_code: string; warnings: string[]; shortage?: string; designated_lot_shortage?: string;
   picks: { receipt_id: number; location: string; lot: string; quantity: string; mode: string }[];
@@ -21,6 +22,7 @@ const pickingLabels: Record<string, string> = {
   designated: 'Lô chỉ định', different_lot: 'Lô thay thế', pallet: 'Pallet', loose: 'Hàng lẻ', break_pallet: 'Tách pallet',
 };
 type Dispatch = {
+  shipped_keys?: string[]; shipped_vehicle_ids?: number[];
   revision: number; assignments: Record<string, number>; can_edit: boolean;
   confirmed: boolean; can_manage_shipment: boolean;
   shipments: Shipment[]; vehicles: { id: number; name: string }[];
@@ -224,7 +226,146 @@ export function LoadingPage({ tenant, day }: { tenant: string; day: string }) {
   </div>;
 }
 
-export function DispatchPage({ tenant, day }: { tenant: string; day: string }) {
+function shiftDay(day: string, offset: number) {
+  const date = new Date(day + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+type DispatchMaster = { id: number; code: string; name: string; owner_scope: string; attributes: Record<string, unknown> };
+
+async function dispatchMasters(tenant: string, kind: string, signal: AbortSignal) {
+  const records: DispatchMaster[] = [];
+  for (;;) {
+    const page = await api<{ items: DispatchMaster[]; has_more: boolean }>(
+      `/masters/${kind}?active=true&offset=${records.length}`, tenant, { signal });
+    records.push(...page.items);
+    if (!page.has_more || !page.items.length) return records;
+  }
+}
+
+const fleetLabels = { REGULAR: 'Xe định kỳ', SPOT: 'Xe thuê theo chuyến', LINKER: 'Xe Linker' } as const;
+
+function capacityUtilization(load: number | undefined, capacity: unknown) {
+  const limit = typeof capacity === 'number' || typeof capacity === 'string' ? Number(capacity) : NaN;
+  return load !== undefined && Number.isFinite(limit) && limit > 0 ? load / limit * 100 : undefined;
+}
+
+const shipmentDragType = 'application/x-lac-shipment';
+
+function setShipmentDragImage(transfer: DataTransfer, shipment: Shipment) {
+  const card = document.createElement('canvas');
+  card.width = 236;
+  card.height = 52;
+  const context = card.getContext('2d');
+  if (!context) return;
+  context.fillStyle = '#e8f3fc';
+  context.fillRect(0, 0, card.width, card.height);
+  context.fillStyle = '#0b5cad';
+  context.fillRect(0, 0, 4, card.height);
+  context.font = 'bold 13px sans-serif';
+  context.fillText(shipment.store_name, 12, 21, 212);
+  context.font = '12px sans-serif';
+  context.fillText(`${shipment.key} · ${shipment.owner}`, 12, 39, 212);
+  transfer.setDragImage(card, 12, 16);
+}
+
+export function DispatchPage({ tenant, day, onDayChange }: { tenant: string; day: string; onDayChange: (day: string) => void }) {
+  const { language, t } = useLanguage();
+  const [mode, setMode] = useState<'week' | 'day'>('day');
+  const [vehicle, setVehicle] = useState<number>();
+  const [fullscreen, setFullscreen] = useState(false);
+  const queryClient = useQueryClient();
+  const monday = shiftDay(day, -((new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7));
+  const days = Array.from({ length: 7 }, (_, index) => shiftDay(monday, index));
+  const queries = useQueries({ queries: days.map(date => ({
+    queryKey: ['dispatch', tenant, date], queryFn: () => api<Dispatch>(`/dispatch/${date}`, tenant),
+    enabled: mode === 'week',
+  })) });
+  const vehicles = [...new Map(queries.flatMap(query => query.data?.vehicles ?? [])
+    .map(row => [row.id, row])).values()];
+  const filteredVehicles = vehicles.filter(row => vehicle === undefined || row.id === vehicle);
+  const format = new Intl.DateTimeFormat(language === 'ja' ? 'ja-JP' : 'vi-VN',
+    { day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+  const dateLabel = (date: string) => format.format(new Date(date + 'T00:00:00Z'));
+  const open = (date: string) => { onDayChange(date); setMode('day'); };
+  const pending = queries.flatMap((query, index) => (query.data?.shipments ?? [])
+    .filter(row => !query.data?.assignments[row.key] &&
+      !query.data?.external_assignments.some(item => item.key === row.key))
+    .map(row => ({ row, date: days[index] })));
+  const totalShipments = queries.reduce((sum, query) => sum + (query.data?.shipments.length ?? 0), 0);
+  const assignedShipments = queries.reduce((sum, query) => sum + (query.data?.shipments.filter(row =>
+    Boolean(query.data?.assignments[row.key]) || query.data?.external_assignments.some(item => item.key === row.key)).length ?? 0), 0);
+  const vehiclesInUse = new Set(queries.flatMap(query => Object.values(query.data?.assignments ?? {}))).size;
+  const failed = queries.find(query => query.error);
+  return <div className={`dispatch-workspace${fullscreen ? ' is-fullscreen' : ''}`}
+    onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) setFullscreen(false); }}>
+    <div className="dispatch-calendar-toolbar">
+      <Button aria-label={language === 'ja' ? '前へ' : 'Lùi ngày hoặc tuần'} onClick={() => onDayChange(shiftDay(day, mode === 'week' ? -7 : -1))}>‹</Button>
+      <input type="date" aria-label={language === 'ja' ? '配車日' : 'Ngày điều xe'} value={day} onChange={event => {
+        if (event.target.value) onDayChange(event.target.value);
+      }} />
+      {mode === 'week' && <strong>{dateLabel(days[0])} – {dateLabel(days[6])}</strong>}
+      <Button aria-label={language === 'ja' ? '次へ' : 'Tiến ngày hoặc tuần'} onClick={() => onDayChange(shiftDay(day, mode === 'week' ? 7 : 1))}>›</Button>
+      <Select aria-label={language === 'ja' ? '表示' : 'Chế độ xem'} value={mode} onChange={setMode}
+        options={[{ value: 'week', label: language === 'ja' ? '週' : 'Tuần' }, { value: 'day', label: language === 'ja' ? '日' : 'Ngày' }]} />
+      <Button onClick={() => mode === 'week' ? void Promise.all(queries.map(query => query.refetch())) :
+        void queryClient.invalidateQueries({ queryKey: ['dispatch', tenant, day], exact: true })} aria-label={t('Làm mới')}>↻</Button>
+      <Button onClick={() => setFullscreen(value => !value)} aria-pressed={fullscreen} aria-label={t('Toàn màn hình')}>⛶</Button>
+      {mode === 'week' && <Select className="dispatch-calendar-filter" allowClear showSearch optionFilterProp="label"
+        aria-label={language === 'ja' ? '車両で絞り込み' : 'Lọc theo xe'} placeholder={t('Xe')} value={vehicle}
+        onChange={setVehicle}
+        options={vehicles.map(row => ({ value: row.id, label: row.name }))} />}
+    </div>
+    {mode === 'week' ? <>
+      <div className="dispatch-status-strip">
+        <span><strong>{totalShipments}</strong> {t('Tổng lô')}</span>
+        <span><strong>{assignedShipments}</strong> {t('Đã phân xe')}</span>
+        <span><strong>{pending.length}</strong> {t('Chưa phân xe')}</span>
+        <span><strong>{vehiclesInUse}</strong> {t('Xe đang dùng')}</span>
+        <span className="dispatch-legend"><i className="is-unassigned" />{t('Chưa phân xe')}</span>
+        <span className="dispatch-legend"><i className="is-assigned" />{t('Đã phân xe')}</span>
+        <span className="dispatch-legend"><i className="is-complete" />{t('Hoàn tất')}</span>
+      </div>
+      {failed && <Alert type="error" showIcon message={t(errorMessage(failed.error))}
+        action={<Button onClick={() => void Promise.all(queries.filter(query => query.isError).map(query => query.refetch()))}>{t('Thử lại')}</Button>} />}
+      {queries.some(query => query.isPending) && !failed && <span role="status">{language === 'ja' ? '読み込み中…' : 'Đang tải lịch…'}</span>}
+      <div className="dispatch-calendar-scroll" tabIndex={0} aria-label={language === 'ja' ? '週間配車表' : 'Lịch điều xe theo tuần'}>
+        <table className="dispatch-calendar">
+          <thead><tr><th scope="col">{t('Xe')}</th>{days.map((date, index) => <th scope="col" key={date}
+            className={date === day ? 'is-selected' : undefined}>
+            <button onClick={() => open(date)}>{dateLabel(date)}</button>
+            <small>{queries[index].data ? t('{count} lô', { count: queries[index].data.shipments.length }) : '—'}</small>
+          </th>)}</tr></thead>
+          <tbody>{filteredVehicles.map(row => <tr key={row.id}>
+            <th scope="row">{row.name}</th>
+            {queries.map((query, index) => {
+              const draft = query.data;
+              const lines = draft?.shipments.filter(line => draft.assignments[line.key] === row.id) ?? [];
+              return <td key={days[index]}>{lines.length > 0 && <button className={`dispatch-calendar-card${draft?.confirmed ? ' is-confirmed' : ''}`}
+                onClick={() => open(days[index])} title={lines.map(line => line.store_name).join(', ')}>
+                <strong>{lines[0].store_name}</strong>
+                <small>{t('{count} lô', { count: lines.length })} · {t(draft?.confirmed ? 'Đã xác nhận xuất hàng' : 'Bản nháp')}</small>
+              </button>}</td>;
+            })}
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <div className="dispatch-calendar-backlog"><strong>{t('Chưa phân xe')}</strong> <Tag color="gold">{pending.length}</Tag>
+        {pending.map(({ row, date }) => <Button key={`${date}:${row.key}`} size="small" onClick={() => open(date)}>
+          {dateLabel(date)} · {row.store_name}
+        </Button>)}
+      </div>
+    </> : null}
+    <div hidden={mode !== 'day'}><DispatchDay key={day} tenant={tenant} day={day} /></div>
+  </div>;
+}
+
+function DispatchDay({ tenant, day }: { tenant: string; day: string }) {
+  const [detailVehicleId, setDetailVehicleId] = useState<number>();
+  const [exportVehicleId, setExportVehicleId] = useState<number>();
+  const [view, setView] = useState<'board' | 'table'>('board');
+  const [selected, setSelected] = useState<string>();
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<SolverResult>();
@@ -233,6 +374,9 @@ export function DispatchPage({ tenant, day }: { tenant: string; day: string }) {
   const [search, setSearch] = useState('');
   const [ownerFilter, setOwnerFilter] = useState<string>();
   const [vehicleFilter, setVehicleFilter] = useState<number>();
+  const [typeFilter, setTypeFilter] = useState<string>();
+  const [regionFilter, setRegionFilter] = useState<string>();
+  const [statusFilter, setStatusFilter] = useState<'assigned' | 'unassigned' | 'external'>();
   const [activeDrag, setActiveDrag] = useState<string>();
   const [hoverLane, setHoverLane] = useState<number>();
   const [routeOpen, setRouteOpen] = useState(true);
@@ -240,22 +384,84 @@ export function DispatchPage({ tenant, day }: { tenant: string; day: string }) {
   const { t } = useLanguage();
   const draft = useDispatch(tenant, day);
   const data = draft.data;
+  const shippedKeys = new Set(data?.shipped_keys);
+  const shippedVehicles = new Set(data?.shipped_vehicle_ids);
+  const catalog = useQuery({
+    queryKey: ['dispatch-catalog', tenant],
+    queryFn: async ({ signal }) => {
+      const [vehicles, types, stores] = await Promise.all(['vehicle', 'vehicle-type', 'store']
+        .map(kind => dispatchMasters(tenant, kind, signal)));
+      return { vehicles, types, stores };
+    },
+  });
+  const vehicleMasters = new Map(catalog.data?.vehicles.map(row => [row.id, row]));
+  const typeMasters = new Map(catalog.data?.types.map(row => [row.code, row]));
+  const stores = new Map(catalog.data?.stores.map(row => [JSON.stringify([row.owner_scope, row.code]), row]));
+  const regionOf = (row: Shipment) => {
+    const attrs = stores.get(JSON.stringify([row.owner, row.store_code]))?.attributes;
+    const region = attrs?.region || attrs?.area;
+    return typeof region === 'string' ? region : '';
+  };
   const result = preview ?? data?.solver_result;
   const external = new Map(data?.external_assignments.map(assignment => [assignment.key, assignment]));
   const matching = (data?.shipments ?? []).filter(row => (!ownerFilter || row.owner === ownerFilter) &&
-    [row.store_name, row.key].some(value => value.toLowerCase().includes(search.trim().toLowerCase())));
-  const tableRows = matching.filter(row => vehicleFilter === undefined || (
+    (!regionFilter || regionOf(row) === regionFilter) &&
+    (!statusFilter || (external.has(row.key) ? 'external' : data?.assignments[row.key] ? 'assigned' : 'unassigned') === statusFilter) &&
+    [row.store_name, row.key, row.product_code].some(value => value.toLowerCase().includes(search.trim().toLowerCase())));
+  const tableRows = matching.filter(row => (!typeFilter ||
+    vehicleMasters.get(data?.assignments[row.key] ?? 0)?.attributes.vehicle_type === typeFilter) && (vehicleFilter === undefined || (
     !external.has(row.key) && (data?.assignments[row.key] ?? 0) === vehicleFilter
-  ));
+  )));
+  const unassignedCount = (data?.shipments ?? []).filter(row => !data?.assignments[row.key] && !external.has(row.key)).length;
+  const assignedCount = (data?.shipments ?? []).length - unassignedCount;
+  const activeVehicleCount = new Set(Object.values(data?.assignments ?? {})).size;
+  const assignedRows = data?.shipments.filter(row => data.assignments[row.key]) ?? [];
+  const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+  const sum = (rows: Shipment[], field: 'weight' | 'saisu') => rows.every(row => row[field] != null)
+    ? rows.reduce((value, row) => value + Number(row[field]), 0) : undefined;
+  const display = (value: number | undefined) => value !== undefined && Number.isFinite(value) ? number.format(value) : '—';
+  const total = (rows: Shipment[], field: 'weight' | 'saisu') => display(sum(rows, field));
+  const loads = new Map((data?.vehicles ?? []).map(vehicle => {
+    const master = vehicleMasters.get(vehicle.id);
+    const type = typeMasters.get(String(master?.attributes.vehicle_type ?? ''));
+    const attrs = { ...type?.attributes, ...master?.attributes };
+    const rows = assignedRows.filter(row => data?.assignments[row.key] === vehicle.id);
+    const weight = sum(rows, 'weight');
+    const saisu = sum(rows, 'saisu');
+    const weightUtil = capacityUtilization(weight, attrs.cap_kg);
+    const saisuUtil = capacityUtilization(saisu, attrs.cap_saisu);
+    return [vehicle.id, { master, type, attrs, rows, weight, saisu, utilization:
+      weightUtil === undefined || saisuUtil === undefined ? undefined : Math.max(weightUtil, saisuUtil) }] as const;
+  }));
+  const usedLoads = [...loads.values()].filter(load => load.rows.length);
+  const average = usedLoads.length && usedLoads.every(load => load.utilization !== undefined)
+    ? usedLoads.reduce((value, load) => value + load.utilization!, 0) / usedLoads.length : undefined;
+  const selectedRow = data?.shipments.find(row => row.key === selected);
+  const detailVehicle = data?.vehicles.find(row => row.id === detailVehicleId);
+  const savedResult = data?.solver_result;
+  const detailRoute = savedResult?.stale ? undefined : savedResult?.routes.find(route => route.vehicle_id === detailVehicleId);
+  const detailStops = new Set(detailRoute?.stops.map(stop => stop.key));
+  const fleetRank = (id: number) => {
+    const category = loads.get(id)?.attrs.fleet_category;
+    return category === 'REGULAR' ? 0 : category === 'SPOT' || category === 'LINKER' ? 1 : 2;
+  };
+  const boardVehicles = (data?.vehicles ?? []).filter(row => (vehicleFilter === undefined || row.id === vehicleFilter) &&
+    (!typeFilter || loads.get(row.id)?.attrs.vehicle_type === typeFilter))
+    .sort((a, b) => fleetRank(a.id) - fleetRank(b.id) ||
+      Number(Boolean(loads.get(b.id)?.rows.length)) - Number(Boolean(loads.get(a.id)?.rows.length)));
+  const validationCount = result && !result.stale
+    ? result.warnings.length + result.routes.filter(route => !route.feasible).length : undefined;
   async function changeShipment() {
     if (!operation || !data || busy) return;
     setBusy(true);
     setNotice('');
     try {
       await api(`/shipments/${day}/${operation}`, tenant, {
-        method: 'POST', body: JSON.stringify({ revision: data.revision, accept_alternative_lot: acceptLot }),
+        method: 'POST', body: JSON.stringify({ revision: data.revision, accept_alternative_lot: acceptLot,
+          vehicle_id: exportVehicleId }),
       });
       setOperation(undefined);
+      setExportVehicleId(undefined);
       setPreview(undefined);
       await draft.refetch();
     } catch (cause) {
@@ -271,7 +477,7 @@ export function DispatchPage({ tenant, day }: { tenant: string; day: string }) {
     setNotice('');
     try {
       const response = await api<SolverResult>(`${path}/solve?save=${save}`, tenant, {
-        method: 'POST', body: JSON.stringify({ revision: data.revision }),
+        method: 'POST', body: JSON.stringify({ revision: data.revision, include_manually_unassigned: true }),
       });
       setPreview(save ? undefined : response);
       if (save) await draft.refetch();
@@ -282,8 +488,16 @@ export function DispatchPage({ tenant, day }: { tenant: string; day: string }) {
       setBusy(false);
     }
   }
+  function openVehicleConfirmation(vehicleId: number) {
+    setNotice('');
+    setAcceptLot(false);
+    setExportVehicleId(vehicleId);
+    setDetailVehicleId(undefined);
+    setOperation('confirm');
+  }
+
   async function move(shipmentId: string, vehicleId: number | null) {
-    if (!data?.can_edit || busy) return;
+    if (!data?.can_edit || busy || shippedKeys.has(shipmentId) || (vehicleId !== null && shippedVehicles.has(vehicleId))) return;
     setBusy(true);
     setNotice('');
     setPreview(undefined);
@@ -304,6 +518,8 @@ export function DispatchPage({ tenant, day }: { tenant: string; day: string }) {
     <Alert type="warning" showIcon message={t('Quy trình phát triển, chờ phê duyệt nghiệp vụ. Khoảng cách là ước tính.')} />
     {!day && <Alert type="info" message={t("Vui lòng chọn ngày giao.")} />}
     {(notice || draft.error) && <Alert type="error" showIcon message={t(notice || errorMessage(draft.error))} />}
+    {catalog.error && <Alert type="warning" showIcon message={t(errorMessage(catalog.error))}
+      action={<Button size="small" onClick={() => void catalog.refetch()}>{t('Thử lại')}</Button>} />}
     <div className="toolbar">
       <Tag color={data?.confirmed ? 'green' : 'blue'}>{t(data?.confirmed ? 'Đã xác nhận xuất hàng' : 'Bản nháp')}</Tag>
       {data?.can_manage_shipment && <LearningPanel tenant={tenant} />}
@@ -311,23 +527,39 @@ export function DispatchPage({ tenant, day }: { tenant: string; day: string }) {
       {data && <span>{t("Chưa phân xe")} {t('{count} lô', { count: data.shipments.filter(row => !data.assignments[row.key] && !external.has(row.key)).length })}</span>}
       {data?.can_edit && <Button onClick={() => void solve(false)} loading={busy}>{t('Xem trước điều xe tự động')}</Button>}
       {data?.can_edit && <Button type="primary" onClick={() => void solve(true)} loading={busy}>{t('Tính và lưu điều xe tự động')}</Button>}
+      <DocumentPanel tenant={tenant} day={day} vehicles={data?.vehicles ?? []} />
       {data?.can_manage_shipment && Boolean(data.revision) && <Button disabled={busy}
-        onClick={() => { setNotice(''); setAcceptLot(false); setOperation(data.confirmed ? 'undo' : 'confirm'); }}>
+        onClick={() => { setNotice(''); setAcceptLot(false); setExportVehicleId(undefined); setOperation(data.confirmed ? 'undo' : 'confirm'); }}>
         {t(data.confirmed ? 'Hủy xác nhận xuất hàng' : 'Xác nhận xuất hàng')}
       </Button>}
+    </div>
+    <div className="dispatch-status-strip dispatch-day-summary">
+      <span><strong>{data?.shipments.length ?? 0}</strong> {t('Tổng lô')}</span>
+      <span><strong>{assignedCount}</strong> {t('Đã phân xe')}</span>
+      <span><strong>{unassignedCount}</strong> {t('Chưa phân xe')}</span>
+      <span><strong>{activeVehicleCount}</strong> {t('Xe đang dùng')}</span>
+      <span className="dispatch-legend"><i className="is-unassigned" />{t('Kéo lô vào xe')}</span>
     </div>
     <BusinessDialog open={Boolean(operation)} title={t(operation === 'undo' ? 'Hủy xác nhận xuất hàng' : 'Xác nhận xuất hàng')}
       okText={t('Đồng ý')} confirmLoading={busy} onOk={() => void changeShipment()}
       okButtonProps={{ danger: operation === 'undo' }}
-      onCancel={() => { if (!busy) setOperation(undefined); }}>
+      onCancel={() => { if (!busy) { setOperation(undefined); setExportVehicleId(undefined); } }}>
       <p>{t('Ngày giao')} · {day}</p>
+      {exportVehicleId !== undefined && <p><strong>{data?.vehicles.find(row => row.id === exportVehicleId)?.name}</strong>
+        {' · '}{t('{count} lô', { count: loads.get(exportVehicleId)?.rows.length ?? 0 })}</p>}
+      {operation === 'confirm' && data && exportVehicleId === undefined && <div className="dispatch-status-strip">
+        <span>{t('Tổng lô')} <strong>{data.shipments.length}</strong></span>
+        <span>{t('Đã phân xe')} <strong>{assignedCount}</strong></span>
+        <span>{t('Chưa phân xe')} <strong>{unassignedCount}</strong></span>
+        <span>{t('Xe đang dùng')} <strong>{activeVehicleCount}</strong></span>
+      </div>}
       <p>{t(operation === 'undo' ? 'Hoàn lại tồn kho và giữ lịch sử thực tích.' : 'Ghi thực tích và trừ tồn kho của các dòng đã phân bổ.')}</p>
       {operation === 'confirm' && <Checkbox checked={acceptLot} disabled={busy} onChange={event => setAcceptLot(event.target.checked)}>
         {t('Chấp nhận lô thay thế nếu thiếu lô chỉ định')}
       </Checkbox>}
       {notice && <Alert type="error" message={t(notice)} />}
     </BusinessDialog>
-    {result && <Surface className="dispatch-result" title={t(preview ? 'Kết quả xem trước' : 'Kết quả đã lưu')}
+    {preview && result && <Surface className="dispatch-result" title={t('Kết quả xem trước')}
       action={<Space><span className="result-timing">{result.elapsed_ms} ms</span>
         <Button size="small" aria-expanded={routeOpen} aria-controls="dispatch-inspection" onClick={() => setRouteOpen(!routeOpen)}>
           {t(routeOpen ? 'Thu gọn' : 'Mở nhóm')}
@@ -351,36 +583,110 @@ export function DispatchPage({ tenant, day }: { tenant: string; day: string }) {
         onChange={event => setSearch(event.target.value)} />
       <Select allowClear aria-label={t('Chủ hàng')} placeholder={t('Chủ hàng')} value={ownerFilter} onChange={setOwnerFilter}
         options={[...new Set(data?.shipments.map(row => row.owner))].map(owner => ({ value: owner, label: owner }))} />
+      <Select allowClear aria-label={t('Khu vực')} placeholder={t('Khu vực')} value={regionFilter} onChange={setRegionFilter}
+        options={[...new Set(data?.shipments.map(regionOf).filter(Boolean))].map(region => ({ value: region, label: region }))} />
+      <Select allowClear aria-label={t('Loại xe')} placeholder={t('Loại xe')} value={typeFilter}
+        onChange={setTypeFilter}
+        options={catalog.data?.types.map(type => ({ value: type.code, label: type.name }))} />
+      <Select allowClear aria-label={t('Trạng thái')} placeholder={t('Trạng thái')} value={statusFilter} onChange={setStatusFilter}
+        options={[
+          { value: 'assigned', label: t('Đã phân xe') }, { value: 'unassigned', label: t('Chưa phân xe') },
+          { value: 'external', label: t('Phân tuyến ngoài đội xe') },
+        ]} />
       <Select allowClear aria-label={t('Xe')} placeholder={t('Xe')} value={vehicleFilter} onChange={setVehicleFilter}
         options={[{ value: 0, label: t('Chưa phân xe') }, ...(data?.vehicles ?? []).map(vehicle => ({ value: vehicle.id, label: vehicle.name }))]} />
+      <Button onClick={() => {
+        setSearch(''); setOwnerFilter(undefined); setRegionFilter(undefined); setTypeFilter(undefined);
+        setStatusFilter(undefined); setVehicleFilter(undefined);
+      }}>{t('Đặt lại bộ lọc')}</Button>
+      <Space.Compact className="dispatch-view-switch">
+        <Button type={view === 'board' ? 'primary' : 'default'} icon={<AppstoreOutlined />} onClick={() => setView('board')}>{t('Theo xe')}</Button>
+        <Button type={view === 'table' ? 'primary' : 'default'} icon={<UnorderedListOutlined />} onClick={() => setView('table')}>{t('Danh sách')}</Button>
+      </Space.Compact>
     </div>
-    {data && <div className="dispatch-board-layout" role="region" tabIndex={0} aria-label={t("Bản nháp theo xe")}>
-      {[{ id: 0, name: t('Chưa phân xe') }, ...data.vehicles].filter(vehicle =>
-        vehicle.id === 0 || vehicleFilter === undefined || vehicle.id === vehicleFilter
-      ).map(vehicle => {
+    {data && view === 'board' && <div className="dispatch-daily-grid">
+      {[[{ id: 0, name: t('Chưa phân xe') }], boardVehicles].map((group, index) =>
+        <section key={index} className={index === 0 ? 'dispatch-unassigned-panel' : 'dispatch-fleet-panel'}>
+          <h2 className="dispatch-panel-title">{index === 0 ? t('Đơn hàng chưa phân xe') : t('Theo xe')} <Tag>{index === 0 ? unassignedCount : boardVehicles.length}</Tag></h2>
+          <div className="dispatch-panel-scroll" tabIndex={index === 1 ? 0 : undefined}>{group.map(vehicle => {
         const shipments = matching.filter(row => !external.has(row.key) && (data.assignments[row.key] ?? 0) === vehicle.id);
-        return <section key={vehicle.id} className={`vehicle-lane${hoverLane === vehicle.id ? ' vehicle-lane-drop' : ''}`} aria-label={vehicle.name}
-          onDragOver={event => { if (activeDrag && data.can_edit && !busy) { event.preventDefault(); setHoverLane(vehicle.id); } }}
+        const route = data.solver_result?.stale ? undefined : data.solver_result?.routes.find(item => item.vehicle_id === vehicle.id);
+        const ordered = [...shipments].sort((a, b) => {
+          const rank = (key: string) => (route?.stops.findIndex(stop => stop.key === key) ?? -1) + 1 || Infinity;
+          return rank(a.key) - rank(b.key);
+        });
+        const load = loads.get(vehicle.id);
+        const utilization = load?.utilization;
+        const category = load?.attrs.fleet_category;
+        return <section key={vehicle.id} className={`dispatch-vehicle-row${hoverLane === vehicle.id ? ' is-drop-target' : ''}`} aria-label={vehicle.name}
+          onDragOver={event => {
+            if (!activeDrag || !data.can_edit || busy || shippedVehicles.has(vehicle.id) ||
+                (data.assignments[activeDrag] ?? 0) === vehicle.id) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+            setHoverLane(vehicle.id);
+          }}
           onDragLeave={event => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setHoverLane(undefined); }}
           onDrop={event => {
             event.preventDefault();
-            const shipment = event.dataTransfer.getData('application/x-lac-shipment');
+            const shipment = event.dataTransfer.getData(shipmentDragType);
             setHoverLane(undefined);
             setActiveDrag(undefined);
-            if (data.shipments.some(row => row.key === shipment)) void move(shipment, vehicle.id || null);
+            if (shipment && shipment === activeDrag && (data.assignments[shipment] ?? 0) !== vehicle.id) {
+              void move(shipment, vehicle.id || null);
+            }
           }}>
-          <h2>{vehicle.name} <Tag>{t('{count} lô', { count: shipments.length })}</Tag></h2>
-          <ul>{shipments.map(row => <li key={row.key} draggable={data.can_edit && !busy}
+          {vehicle.id !== 0 && <div className="dispatch-vehicle-label"><Button type="link" className="dispatch-vehicle-detail-link"
+            onClick={() => setDetailVehicleId(vehicle.id)}><CarOutlined /> {vehicle.name}</Button>
+            {shippedVehicles.has(vehicle.id) && <Tag color="green">{t('Đã xác nhận xuất hàng')}</Tag>}
+            {data.can_edit && !shippedVehicles.has(vehicle.id) && <Button size="small" type="primary"
+              disabled={busy || !load?.rows.length} onClick={() => openVehicleConfirmation(vehicle.id)}>
+              {t('Xuất hàng')}
+            </Button>}
+            <small>{[load?.master?.code, load?.attrs.driver, load?.type?.name].filter(Boolean).join(' · ')}</small>
+            {typeof category === 'string' && category in fleetLabels && <Tag color="blue">{t(fleetLabels[category as keyof typeof fleetLabels])}</Tag>}
+            <small>{t('{count} lô', { count: load?.rows.length ?? 0 })} · {display(load?.weight)} / {display(Number(load?.attrs.cap_kg ?? NaN))} kg</small>
+            <small>Saisu {display(load?.saisu)} / {display(Number(load?.attrs.cap_saisu ?? NaN))}{route ? ` · ${number.format(route.distance_km)} km` : ''}</small>
+            {utilization !== undefined && <Progress size="small" percent={Math.min(100, utilization)}
+              format={() => `${display(utilization)}%`} status={utilization > 100 ? 'exception' : 'normal'}
+              strokeColor={utilization > 100 ? '#cf2525' : utilization > 95 ? '#c56b00' : utilization >= 80 ? '#176ab0' : '#258a48'} />}
+          </div>}
+          {vehicle.id !== 0 && <h3 className="dispatch-cargo-title">{t('Hàng hóa')} ({ordered.length})</h3>}
+          <ul>{ordered.map((row, index) => {
+            const stopIndex = route?.stops.findIndex(stop => stop.key === row.key) ?? -1;
+            return <li key={row.key} draggable={data.can_edit && !busy && !shippedKeys.has(row.key)}
+            className={activeDrag === row.key ? 'is-dragging' : undefined}
             onDragEnd={() => { setHoverLane(undefined); setActiveDrag(undefined); }}
             onDragStart={event => {
+              if (!data.can_edit || busy) { event.preventDefault(); return; }
+              event.stopPropagation();
               event.dataTransfer.effectAllowed = 'move';
-              event.dataTransfer.setData('application/x-lac-shipment', row.key);
+              event.dataTransfer.setData(shipmentDragType, row.key);
+              setShipmentDragImage(event.dataTransfer, row);
               setActiveDrag(row.key);
-            }}>{row.store_name}</li>)}</ul>
+            }}><button type="button" onClick={() => setSelected(row.key)}>
+              {vehicle.id === 0 ? <span><strong>{row.key}</strong><small>{row.owner}</small></span> :
+                <small>{t('Lô')} {stopIndex >= 0 ? stopIndex + 1 : index + 1}</small>}
+              <span><strong>{row.store_name}</strong><small>{vehicle.id === 0
+                ? [regionOf(row), `${row.weight ?? '—'} kg · Saisu ${row.saisu ?? '—'}`].filter(Boolean).join(' · ')
+                : stopIndex >= 0 ? displayMinute(route?.stops[stopIndex]?.arrival_minute) : ''}</small></span>
+              {vehicle.id !== 0 && <span className="dispatch-cargo-metrics">
+                <span>{t('Khối lượng')} <strong>{row.weight ?? '—'} kg</strong></span>
+                <span>Saisu <strong>{row.saisu ?? '—'}</strong></span>
+              </span>}
+            </button></li>;
+          })}</ul>
+          {vehicle.id !== 0 && data.can_edit && !shippedVehicles.has(vehicle.id) && <Select<string> className="dispatch-add-cargo" showSearch optionFilterProp="label"
+            aria-label={`${t('Thêm hàng hóa')} · ${vehicle.name}`} placeholder={`+ ${t('Thêm hàng hóa')}`}
+            value={undefined} disabled={busy || unassignedCount === 0}
+            options={data.shipments.filter(row => !data.assignments[row.key] && !external.has(row.key))
+              .map(row => ({ value: row.key, label: `${row.key} · ${row.store_name}` }))}
+            onChange={key => void move(key, vehicle.id)} />}
         </section>;
-      })}
+      })}</div>
+      </section>)}
     </div>}
-    <Table size="small" rowKey="key" dataSource={tableRows} loading={draft.isFetching} scroll={{ x: 580 }}
+    {view === 'table' && <Table size="small" rowKey="key" dataSource={tableRows} loading={draft.isFetching} scroll={{ x: 580 }}
       pagination={{ pageSize: 20 }} columns={[
         { title: t('Chủ hàng'), dataIndex: 'owner', filters: [...new Set(data?.shipments.map(row => row.owner))].map(owner => ({ text: owner, value: owner })),
           onFilter: (value, row) => row.owner === value },
@@ -389,14 +695,49 @@ export function DispatchPage({ tenant, day }: { tenant: string; day: string }) {
         { title: t('Phân tuyến ngoài đội xe'), render: (_: unknown, row: Shipment) => external.get(row.key)?.target ?? '—' },
         { title: t('Xe'), render: (_: unknown, row: Shipment) => {
           const assigned = data?.assignments[row.key] ?? 0;
-          const vehicles = (data?.vehicles ?? []).map(v => ({ value: v.id, label: v.name }));
+          const vehicles = (data?.vehicles ?? []).filter(v => v.id === assigned || !shippedVehicles.has(v.id)).map(v => ({ value: v.id, label: v.name }));
           if (assigned && !vehicles.some(vehicle => vehicle.value === assigned)) {
             vehicles.push({ value: assigned, label: t('Xe không còn khả dụng') });
           }
           return <Select aria-label={t('Xe giao đến {name}', { name: row.store_name })} value={assigned} className="vehicle-select"
-            disabled={!data?.can_edit || busy} options={[{ value: 0, label: t('Chưa phân xe') }, ...vehicles]}
+            disabled={!data?.can_edit || busy || shippedKeys.has(row.key)} options={[{ value: 0, label: t('Chưa phân xe') }, ...vehicles]}
             onChange={value => void move(row.key, value || null)} />;
         } },
-      ]} />
+      ]} />}
+    {data && <div className="dispatch-summary-bar">
+      <strong>{t('Tổng tải trong kế hoạch')}</strong>
+      <span>{t('Xe đang dùng')} <strong>{activeVehicleCount}</strong></span>
+      <span>{t('Khối lượng (kg)')} <strong>{total(assignedRows, 'weight')}</strong></span>
+      <span>Saisu <strong>{total(assignedRows, 'saisu')}</strong></span>
+      <span>{t('Tỷ lệ tải trung bình')} <strong>{average === undefined ? '—' : `${display(average)}%`}</strong></span>
+      <span>{t('Cảnh báo')} <strong>{validationCount ?? '—'}</strong></span>
+    </div>}
+    <DetailDrawer title={detailVehicle?.name ?? t('Xe')} width={860} open={Boolean(detailVehicle)} onClose={() => setDetailVehicleId(undefined)}>
+      {detailVehicle && <>
+        <div className="toolbar"><DocumentPanel key={detailVehicle.id} tenant={tenant} day={day}
+          vehicles={[detailVehicle]} fixedVehicleId={detailVehicle.id} />
+          {data?.can_edit && !shippedVehicles.has(detailVehicle.id) && <Button type="primary"
+            disabled={busy || !loads.get(detailVehicle.id)?.rows.length}
+            onClick={() => openVehicleConfirmation(detailVehicle.id)}>{t('Xác nhận xuất hàng xe này')}</Button>}
+          {shippedVehicles.has(detailVehicle.id) && <Tag color="green">{t('Đã xác nhận xuất hàng')}</Tag>}
+        </div>
+        <p>{t('Hóa đơn hiện được tổng hợp theo tháng và chủ hàng.')}</p>
+        {detailRoute && savedResult ? <RouteInspection key={detailVehicle.id} data={data}
+          result={{ ...savedResult, routes: [detailRoute], points: savedResult.points?.filter(point => detailStops.has(point.key)) }} /> :
+          <Alert type="info" message={t('Chưa có tuyến đã tính cho xe này.')} />}
+      </>}
+    </DetailDrawer>
+    <DetailDrawer title={t('Điểm giao')} open={Boolean(selectedRow)} onClose={() => setSelected(undefined)}>
+      {selectedRow && <Space direction="vertical">
+        <strong>{selectedRow.store_name}</strong>
+        <span>{selectedRow.key} · {selectedRow.owner} · {selectedRow.product_code}</span>
+        <span>{t('Số lượng')} {selectedRow.quantity} · {selectedRow.weight ?? '—'} kg · Saisu {selectedRow.saisu ?? '—'}</span>
+        <Select aria-label={t('Xe')} value={data?.assignments[selectedRow.key] ?? 0}
+          disabled={!data?.can_edit || busy || shippedKeys.has(selectedRow.key)} onChange={value => void move(selectedRow.key, value || null)}
+          options={[{ value: 0, label: t('Chưa phân xe') }, ...(data?.vehicles ?? [])
+            .filter(row => row.id === data?.assignments[selectedRow.key] || !shippedVehicles.has(row.id))
+            .map(row => ({ value: row.id, label: row.name }))]} />
+      </Space>}
+    </DetailDrawer>
   </>;
 }
