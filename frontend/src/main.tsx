@@ -213,7 +213,7 @@ function App() {
         const [path] = entry;
         return <section key={`${tenant.code}:${path}`} className="screen" data-screen={path} style={{ display: path === activePath ? undefined : 'none' }}>
           <div className={path === 'overview' ? undefined : 'screen-content'}>
-          {path === 'overview' ? <Dashboard tenant={tenant.code} day={day} />
+          {path === 'overview' ? <Dashboard tenant={tenant.code} day={day} admin={tenant.role === 'admin'} />
             : path === 'masters' ? <Masters tenant={tenant.code} canEdit={tenant.role === 'admin'} />
             : path === 'import' ? <ImportPage tenant={tenant.code} day={day} canImport={tenant.code === 'dev-food' && ['admin', 'dispatcher'].includes(tenant.role)} />
             : path === 'dispatch' ? <DispatchPage tenant={tenant.code} day={day} onDayChange={setDay} />

@@ -1,8 +1,8 @@
 import { useLanguage } from './localization';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AppstoreOutlined, ArrowDownOutlined, ArrowUpOutlined, CarOutlined, UnorderedListOutlined } from '@ant-design/icons';
-import { Alert, Button, Checkbox, Input, Progress, Select, Space, Table, Tag } from 'antd';
-import { useState } from 'react';
+import { AppstoreOutlined, ArrowDownOutlined, ArrowUpOutlined, CarOutlined, FilterOutlined, FullscreenOutlined, InboxOutlined, ReloadOutlined, UnorderedListOutlined } from '@ant-design/icons';
+import { Alert, Button, Checkbox, Input, Modal, Progress, Select, Space, Table, Tag } from 'antd';
+import { useCallback, useState } from 'react';
 import { api, ApiError, errorMessage } from './api';
 import { DispatchMap } from './dispatch-map';
 import { LearningPanel } from './learning-panel';
@@ -299,6 +299,7 @@ export function DispatchPage({ tenant, day, onDayChange }: { tenant: string; day
   const [mode, setMode] = useState<'week' | 'day'>('day');
   const [vehicle, setVehicle] = useState<number>();
   const [fullscreen, setFullscreen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(true);
   const queryClient = useQueryClient();
   const monday = shiftDay(day, -((new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7));
   const days = Array.from({ length: 7 }, (_, index) => shiftDay(monday, index));
@@ -333,9 +334,16 @@ export function DispatchPage({ tenant, day, onDayChange }: { tenant: string; day
       <Button aria-label={language === 'ja' ? '次へ' : 'Tiến ngày hoặc tuần'} onClick={() => onDayChange(shiftDay(day, mode === 'week' ? 7 : 1))}>›</Button>
       <Select aria-label={language === 'ja' ? '表示' : 'Chế độ xem'} value={mode} onChange={setMode}
         options={[{ value: 'week', label: language === 'ja' ? '週' : 'Tuần' }, { value: 'day', label: language === 'ja' ? '日' : 'Ngày' }]} />
-      <Button onClick={() => mode === 'week' ? void Promise.all(queries.map(query => query.refetch())) :
-        void queryClient.invalidateQueries({ queryKey: ['dispatch', tenant, day], exact: true })} aria-label={t('Làm mới')}>↻</Button>
-      <Button onClick={() => setFullscreen(value => !value)} aria-pressed={fullscreen} aria-label={t('Toàn màn hình')}>⛶</Button>
+      <Space className="dispatch-schedule-actions">
+        {mode === 'day' && <Button icon={<FilterOutlined />} aria-expanded={filtersOpen} aria-controls="dispatch-day-filters"
+          onClick={() => setFiltersOpen(value => !value)}>{language === 'ja' ? '絞り込み' : 'Lọc'}</Button>}
+        <Button icon={<ReloadOutlined />} onClick={() => void Promise.all([
+          mode === 'week' ? Promise.all(queries.map(query => query.refetch())) :
+            queryClient.invalidateQueries({ queryKey: ['dispatch', tenant, day], exact: true }),
+          queryClient.invalidateQueries({ queryKey: ['dispatch-catalog', tenant] }),
+        ])} aria-label={t('Làm mới')} />
+        <Button icon={<FullscreenOutlined />} onClick={() => setFullscreen(value => !value)} aria-pressed={fullscreen} aria-label={t('Toàn màn hình')} />
+      </Space>
       {mode === 'week' && <Select className="dispatch-calendar-filter" allowClear showSearch optionFilterProp="label"
         aria-label={language === 'ja' ? '車両で絞り込み' : 'Lọc theo xe'} placeholder={t('Xe')} value={vehicle}
         onChange={setVehicle}
@@ -381,11 +389,17 @@ export function DispatchPage({ tenant, day, onDayChange }: { tenant: string; day
         </Button>)}
       </div>
     </> : null}
-    <div hidden={mode !== 'day'}><DispatchDay key={day} tenant={tenant} day={day} /></div>
+    <div hidden={mode !== 'day'}><DispatchDay key={day} tenant={tenant} day={day} filtersOpen={filtersOpen} /></div>
   </div>;
 }
 
-function DispatchDay({ tenant, day }: { tenant: string; day: string }) {
+function DispatchDay({ tenant, day, filtersOpen }: { tenant: string; day: string; filtersOpen: boolean }) {
+  const positionTimeline = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    const morning = node.querySelector<HTMLElement>('[data-dispatch-hour="7"]');
+    const first = node.querySelector<HTMLElement>('[data-dispatch-hour="0"]');
+    if (morning && first) node.scrollLeft = morning.offsetLeft - first.offsetLeft;
+  }, []);
   const [detailVehicleId, setDetailVehicleId] = useState<number>();
   const [exportVehicleId, setExportVehicleId] = useState<number>();
   const [view, setView] = useState<'board' | 'table'>('board');
@@ -404,8 +418,10 @@ function DispatchDay({ tenant, day }: { tenant: string; day: string }) {
   const [activeDrag, setActiveDrag] = useState<string>();
   const [hoverLane, setHoverLane] = useState<number>();
   const [routeOpen, setRouteOpen] = useState(true);
+  const [backlogOpen, setBacklogOpen] = useState(true);
+  const [slotWarning, setSlotWarning] = useState(false);
   const path = `/dispatch/${day}`;
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const draft = useDispatch(tenant, day);
   const data = draft.data;
   const shippedKeys = new Set(data?.shipped_keys);
@@ -421,6 +437,32 @@ function DispatchDay({ tenant, day }: { tenant: string; day: string }) {
   const vehicleMasters = new Map(catalog.data?.vehicles.map(row => [row.id, row]));
   const typeMasters = new Map(catalog.data?.types.map(row => [row.code, row]));
   const stores = new Map(catalog.data?.stores.map(row => [JSON.stringify([row.owner_scope, row.code]), row]));
+  function deliveryWindow(row: Shipment) {
+    const attrs = stores.get(JSON.stringify([row.owner, row.store_code]))?.attributes;
+    const minute = (value: unknown) => typeof value === 'number' && value >= 0 && value <= 1440 ? value : undefined;
+    return { start: minute(attrs?.ws), end: minute(attrs?.we) };
+  }
+  const hourOf = (minute?: number) => minute === undefined ? 24 : Math.min(23, Math.floor(minute / 60));
+  function reserveHour(row: Shipment, counts: Map<number, number>, arrival?: number) {
+    const { start, end } = deliveryWindow(row);
+    const first = hourOf(arrival ?? start ?? end);
+    const last = first < 24 && end !== undefined ? Math.max(first, hourOf(end)) : first;
+    for (let hour = first; hour <= last; hour++) {
+      if (hour > first && end !== undefined && hour * 60 >= end) break;
+      const count = counts.get(hour) ?? 0;
+      if (count < 3) {
+        counts.set(hour, count + 1);
+        return hour;
+      }
+    }
+    return 25;
+  }
+  const hours = Array.from({ length: 26 }, (_, hour) => hour);
+  const hourLabel = (hour: number) => hour === 25
+    ? (language === 'ja' ? '時間枠に空きなし' : 'Hết chỗ trong khung')
+    : hour === 24
+    ? (language === 'ja' ? '時間未定' : 'Chưa có giờ')
+    : `${displayMinute(hour * 60)} – ${displayMinute((hour + 1) * 60)}`;
   const regionOf = (row: Shipment) => {
     const attrs = stores.get(JSON.stringify([row.owner, row.store_code]))?.attributes;
     const region = attrs?.region || attrs?.area;
@@ -525,6 +567,22 @@ function DispatchDay({ tenant, day }: { tenant: string; day: string }) {
 
   async function move(shipmentId: string, vehicleId: number | null) {
     if (!data?.can_edit || busy || shippedKeys.has(shipmentId) || (vehicleId !== null && shippedVehicles.has(vehicleId))) return;
+    if (vehicleId !== null && data.assignments[shipmentId] !== vehicleId) {
+      const shipment = data.shipments.find(row => row.key === shipmentId);
+      if (!shipment) return;
+      const counts = new Map<number, number>();
+      const manual = data.manual_orders?.[vehicleId];
+      const route = data.solver_result?.stale ? undefined : data.solver_result?.routes.find(item => item.vehicle_id === vehicleId);
+      const timing = route && hasCurrentTiming(route, manual) ? route : undefined;
+      const sequence = new Map(orderedStopKeys(route, manual).map((key, index) => [key, index]));
+      const existing = data.shipments.filter(row => data.assignments[row.key] === vehicleId && !external.has(row.key))
+        .sort((a, b) => (sequence.get(a.key) ?? Infinity) - (sequence.get(b.key) ?? Infinity));
+      for (const row of existing) reserveHour(row, counts, timing?.stops.find(stop => stop.key === row.key)?.arrival_minute);
+      if (reserveHour(shipment, counts) === 25) {
+        setSlotWarning(true);
+        return;
+      }
+    }
     setBusy(true);
     setNotice('');
     setPreview(undefined);
@@ -562,6 +620,11 @@ function DispatchDay({ tenant, day }: { tenant: string; day: string }) {
   return <>
     <Alert type="warning" showIcon message={t('Quy trình phát triển, chờ phê duyệt nghiệp vụ. Khoảng cách là ước tính.')} />
     {!day && <Alert type="info" message={t("Vui lòng chọn ngày giao.")} />}
+    <Modal open={slotWarning} title={language === 'ja' ? '納品時間枠に空きがありません' : 'Hết chỗ trong khung giờ giao'}
+      onCancel={() => setSlotWarning(false)}
+      footer={<Button type="primary" onClick={() => setSlotWarning(false)}>{language === 'ja' ? '閉じる' : 'Đóng'}</Button>}>
+      <p>{language === 'ja' ? '貨物は元の位置に残ります。' : 'Đơn hàng vẫn ở vị trí cũ. Bạn có thể chọn xe khác.'}</p>
+    </Modal>
     {(notice || draft.error) && <Alert type="error" showIcon message={t(notice || errorMessage(draft.error))} />}
     {catalog.error && <Alert type="warning" showIcon message={t(errorMessage(catalog.error))}
       action={<Button size="small" onClick={() => void catalog.refetch()}>{t('Thử lại')}</Button>} />}
@@ -623,7 +686,7 @@ function DispatchDay({ tenant, day }: { tenant: string; day: string }) {
       <RouteInspection key={`${data?.revision}-${Boolean(preview)}`} result={result} data={data} />
       </div>
     </Surface>}
-    <div className="toolbar dispatch-filters">
+    <div id="dispatch-day-filters" className="toolbar dispatch-filters" hidden={!filtersOpen}>
       <Input allowClear aria-label={t('Tìm kiếm')} placeholder={t('Điểm giao')} value={search}
         onChange={event => setSearch(event.target.value)} />
       <Select allowClear aria-label={t('Chủ hàng')} placeholder={t('Chủ hàng')} value={ownerFilter} onChange={setOwnerFilter}
@@ -650,19 +713,38 @@ function DispatchDay({ tenant, day }: { tenant: string; day: string }) {
       </Space.Compact>
     </div>
     {data && view === 'board' && <div className="dispatch-daily-grid">
-      {[[{ id: 0, name: t('Chưa phân xe') }], boardVehicles].map((group, index) =>
-        <section key={index} className={index === 0 ? 'dispatch-unassigned-panel' : 'dispatch-fleet-panel'}>
-          <h2 className="dispatch-panel-title">{index === 0 ? t('Đơn hàng chưa phân xe') : t('Theo xe')} <Tag>{index === 0 ? unassignedCount : boardVehicles.length}</Tag></h2>
-          <div className="dispatch-panel-scroll" tabIndex={index === 1 ? 0 : undefined}>{group.map(vehicle => {
+      <div className="dispatch-schedule-legend">
+        <span className="dispatch-legend"><i />{t('Chưa phân xe')}</span>
+        <span className="dispatch-legend"><i className="is-assigned" />{t('Đã phân xe')}</span>
+        <span className="dispatch-legend"><i className="is-complete" />{t('Đã xác nhận xuất hàng')}</span>
+      </div>
+      {[boardVehicles, [{ id: 0, name: t('Chưa phân xe') }]].map((group, index) =>
+        <section key={index} className={index === 0 ? 'dispatch-fleet-panel' : 'dispatch-unassigned-panel'}>
+          {index === 1 && <h2 className="dispatch-panel-title"><InboxOutlined />{t('Đơn hàng chưa phân xe')} <Tag color={unassignedCount ? 'gold' : 'default'}>{unassignedCount}</Tag>
+            <Button type="text" size="small" aria-controls="dispatch-backlog" aria-expanded={backlogOpen}
+              onClick={() => setBacklogOpen(open => !open)}>{t(backlogOpen ? 'Thu gọn' : 'Mở nhóm')}</Button>
+          </h2>}
+          <div id={index === 1 ? 'dispatch-backlog' : undefined} hidden={index === 1 && !backlogOpen}
+            className="dispatch-panel-scroll" ref={index === 0 ? positionTimeline : undefined} tabIndex={index === 0 ? 0 : undefined}>
+          {index === 0 && <div className="dispatch-time-header"><strong>{language === 'ja' ? '車両・積載量' : 'Xe / Khối lượng'}</strong>{hours.map(hour => <span key={hour} data-dispatch-hour={hour}>{hourLabel(hour)}</span>)}</div>}
+          {group.map(vehicle => {
         const shipments = data.shipments.filter(row => !external.has(row.key) && (data.assignments[row.key] ?? 0) === vehicle.id);
         const manualOrder = data.manual_orders?.[vehicle.id];
         const route = data.solver_result?.stale ? undefined : data.solver_result?.routes.find(item => item.vehicle_id === vehicle.id);
         const timings = route && hasCurrentTiming(route, manualOrder) ? route : undefined;
         const sequence = new Map(orderedStopKeys(route, manualOrder).map((key, index) => [key, index]));
         const ordered = shipments.sort((a, b) => {
+          if (!vehicle.id) return hourOf(deliveryWindow(a).start ?? deliveryWindow(a).end) - hourOf(deliveryWindow(b).start ?? deliveryWindow(b).end)
+            || (deliveryWindow(a).start ?? deliveryWindow(a).end ?? Infinity) - (deliveryWindow(b).start ?? deliveryWindow(b).end ?? Infinity);
           return (sequence.get(a.key) ?? Infinity) - (sequence.get(b.key) ?? Infinity);
         });
         const visibleShipments = ordered.filter(row => matchingKeys.has(row.key));
+        const slots = new Map<string, number>();
+        const slotCounts = new Map<number, number>();
+        if (vehicle.id) for (const row of ordered) {
+          const arrival = timings?.stops.find(stop => stop.key === row.key)?.arrival_minute;
+          slots.set(row.key, reserveHour(row, slotCounts, arrival));
+        }
         const canOrder = vehicle.id !== 0 && data.can_edit && !shippedVehicles.has(vehicle.id);
         function reorder(key: string, end: number) {
           const keys = ordered.map(row => row.key);
@@ -707,17 +789,31 @@ function DispatchDay({ tenant, day }: { tenant: string; day: string }) {
             {utilization !== undefined && <Progress size="small" percent={Math.min(100, utilization)}
               format={() => `${display(utilization)}%`} status={utilization > 100 ? 'exception' : 'normal'}
               strokeColor={utilization > 100 ? '#cf2525' : utilization > 95 ? '#c56b00' : utilization >= 80 ? '#176ab0' : '#258a48'} />}
+            {data.can_edit && !shippedVehicles.has(vehicle.id) && <Select<string> className="dispatch-add-cargo" showSearch optionFilterProp="label"
+              aria-label={`${t('Thêm hàng hóa')} · ${vehicle.name}`} placeholder={`+ ${t('Thêm hàng hóa')}`}
+              value={undefined} disabled={busy || unassignedCount === 0}
+              options={data.shipments.filter(row => !data.assignments[row.key] && !external.has(row.key))
+                .map(row => ({ value: row.key, label: `${row.key} · ${row.store_name}` }))}
+              onChange={key => void move(key, vehicle.id)} />}
           </div>}
-          {vehicle.id !== 0 && <h3 className="dispatch-cargo-title">{t('Hàng hóa')} ({visibleShipments.length})</h3>}
+          <div className="dispatch-lane-cargo">
+          {vehicle.id === 0 && visibleShipments.length === 0 && <p className="dispatch-backlog-empty">
+            {unassignedCount === 0
+              ? (language === 'ja' ? '未配車の貨物はありません。' : 'Mọi lô hàng đều đã được phân tuyến.')
+              : (language === 'ja' ? '条件に合う貨物はありません。' : 'Không có đơn chưa phân xe khớp bộ lọc.')}
+          </p>}
           {manualOrder && <div className="dispatch-order-status">
             <Tag color="blue">{t('Thứ tự thủ công')}</Tag>
             {canOrder && <Button size="small" disabled={busy} onClick={() => void saveOrder(vehicle.id, [])}>{t('Về thứ tự tự động')}</Button>}
           </div>}
           <ul>{visibleShipments.map(row => {
             const index = ordered.indexOf(row);
-            const stopIndex = timings?.stops.findIndex(stop => stop.key === row.key) ?? -1;
+            const { start, end } = deliveryWindow(row);
+            const delivery = start !== undefined && end !== undefined ? `${displayMinute(start)} – ${displayMinute(end)}`
+              : displayMinute(start ?? end) || hourLabel(24);
             return <li key={row.key} draggable={data.can_edit && !busy && !shippedKeys.has(row.key)}
-            className={activeDrag === row.key ? 'is-dragging' : undefined}
+            style={vehicle.id ? { gridColumn: (slots.get(row.key) ?? 25) + 1 } : undefined}
+            className={`${activeDrag === row.key ? 'is-dragging' : ''}${shippedKeys.has(row.key) ? ' is-shipped' : ''}`}
             onDragOver={event => {
               if (!canOrder || busy || !activeDrag || activeDrag === row.key || data.assignments[activeDrag] !== vehicle.id) return;
               event.preventDefault();
@@ -742,15 +838,16 @@ function DispatchDay({ tenant, day }: { tenant: string; day: string }) {
               setShipmentDragImage(event.dataTransfer, row);
               setActiveDrag(row.key);
             }}><button type="button" onClick={() => setSelected(row.key)}>
-              {vehicle.id === 0 ? <span><strong>{row.key}</strong><small>{row.owner}</small></span> :
-                <small>{t('Lô')} {index + 1}</small>}
-              <span><strong>{row.store_name}</strong><small>{vehicle.id === 0
-                ? [regionOf(row), `${row.weight ?? '—'} kg · Saisu ${row.saisu ?? '—'}`].filter(Boolean).join(' · ')
-                : stopIndex >= 0 ? displayMinute(timings?.stops[stopIndex]?.arrival_minute) : ''}</small></span>
-              {vehicle.id !== 0 && <span className="dispatch-cargo-metrics">
-                <span>{t('Khối lượng')} <strong>{row.weight ?? '—'} kg</strong></span>
-                <span>Saisu <strong>{row.saisu ?? '—'}</strong></span>
-              </span>}
+              {vehicle.id === 0 ? <>
+                <span><strong>{row.key}</strong><small>{row.owner}</small></span>
+                <span><strong>{row.store_name}</strong>
+                  <small>{[regionOf(row), `${row.weight ?? '—'} kg · Saisu ${row.saisu ?? '—'}`].filter(Boolean).join(' · ')}</small>
+                  <small>{language === 'ja' ? '納品時間' : 'Giờ giao'}: {delivery}</small>
+                </span>
+              </> : <>
+                <strong className="dispatch-compact-cargo-name" title={row.store_name}>{row.store_name}</strong>
+                <small>{row.weight ?? '—'} kg · Saisu {row.saisu ?? '—'}</small>
+              </>}
             </button>
             {canOrder && ordered.length > 1 && <Space className="dispatch-stop-order">
               <Button size="small" icon={<ArrowUpOutlined />} aria-label={`${t('Chuyển lên')}: ${row.store_name}`}
@@ -759,12 +856,7 @@ function DispatchDay({ tenant, day }: { tenant: string; day: string }) {
                 disabled={busy || index === ordered.length - 1} onClick={() => reorder(row.key, index + 1)} />
             </Space>}</li>;
           })}</ul>
-          {vehicle.id !== 0 && data.can_edit && !shippedVehicles.has(vehicle.id) && <Select<string> className="dispatch-add-cargo" showSearch optionFilterProp="label"
-            aria-label={`${t('Thêm hàng hóa')} · ${vehicle.name}`} placeholder={`+ ${t('Thêm hàng hóa')}`}
-            value={undefined} disabled={busy || unassignedCount === 0}
-            options={data.shipments.filter(row => !data.assignments[row.key] && !external.has(row.key))
-              .map(row => ({ value: row.key, label: `${row.key} · ${row.store_name}` }))}
-            onChange={key => void move(key, vehicle.id)} />}
+          </div>
         </section>;
       })}</div>
       </section>)}
