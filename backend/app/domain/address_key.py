@@ -21,7 +21,7 @@ def kanji_number(value):
     return int("".join(str(DIGITS.index(char)) for char in value))
 
 
-def address_key(address, municipality):
+def address_key(address, municipality, *, full_number=False):
     """Port of the prototype lookup key. The key never authorizes merging stops."""
     normalized = re.sub(r"\s", "", unicodedata.normalize("NFKC", address or ""))
     normalized = re.sub(r"\([^)]*\)", "", normalized).removeprefix("取込の住所:")
@@ -37,5 +37,6 @@ def address_key(address, municipality):
     locality = re.sub(r"[ー－‐−―~〜]|丁目|番地の|番地|番|号", "-", locality)
     locality = re.sub(r"大字|字|町", "", locality)
     locality = re.sub(r"の(?=[0-9])", "-", locality)
-    match = re.match(r"^([^0-9]*?)([0-9]+(?:-[0-9]+)?)", locality)
+    pattern = r"^([^0-9]*?)([0-9]+(?:-[0-9]+)*)" if full_number else r"^([^0-9]*?)([0-9]+(?:-[0-9]+)?)"
+    match = re.match(pattern, locality)
     return f"{city}|{match[1]}{match[2]}" if match and match[1] else ""

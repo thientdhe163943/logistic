@@ -1,7 +1,7 @@
 from alembic import context
 from sqlalchemy import create_engine
 
-from app.db import Base, database_url
+from app.infrastructure.db import Base, database_url
 
 if context.is_offline_mode():
     context.configure(url=database_url(), target_metadata=Base.metadata, literal_binds=True)

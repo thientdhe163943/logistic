@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 from app.domain.route_learning import route_statistics
-from app.learning import all_recommendations
+from app.presentation.learning import all_recommendations
 
 
 def route(identity, codes, *, omit_sequence=False):

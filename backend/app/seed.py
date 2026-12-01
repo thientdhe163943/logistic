@@ -2,9 +2,9 @@ import os
 import secrets
 import sys
 
-from app.db import Membership, Tenant, User, database_url, sessions
+from app.infrastructure.db import Membership, Tenant, User, database_url, sessions
 from app.permissions import ROLE_PERMISSIONS
-from app.security import hash_password
+from app.infrastructure.security import hash_password
 
 
 def seed(db, password, viewer_password=None, sample_admin_password=None):

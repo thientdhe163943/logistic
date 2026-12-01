@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.domain.freight import freight_preview, weight_tariff
-from app.shipments import price_shipment_lines
+from app.presentation.shipments import price_shipment_lines
 
 
 def test_sanko_regional_quantity_and_missing_rate():

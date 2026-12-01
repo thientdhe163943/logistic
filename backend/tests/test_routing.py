@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from pytest import approx
 
 from app.automatic_dispatch import run_baseline
 from app.domain.routing import trunk_rule, vendor_code, vendor_match
@@ -67,3 +68,14 @@ def test_baseline_routes_far_stops_but_respects_owner_and_fixed_driver():
     assert set(external) == {"FAR", "VENDOR"}
     assert any(stop["kind"] == "fixed" and stop["key"] == "FIXED" for stop in result["routes"][0]["stops"])
     assert {point["key"] for point in result["points"]} == {"FIXED", "EXCEPTION"}
+def test_vehicle_capacity_precedence():
+    from app.automatic_dispatch import resolve_capacity
+
+    vehicle_type = {"cap_saisu": 500, "cap_kanzan": 400, "cap_kg": 2900}
+    vehicle = {"cap_kanzan": 70, "cap_saisu": 200, "cap_kg": 2500}
+    resolved = resolve_capacity(vehicle, vehicle_type, "4t")
+    assert (resolved.cap_saisu, resolved.cap_kg, resolved.tons) == approx((120.4, 2500, 4))
+    assert resolve_capacity({"cap_saisu": 200}, vehicle_type, "4t").cap_saisu == 200
+    assert resolve_capacity({}, vehicle_type, "4t").cap_saisu == 500
+    assert resolve_capacity({}, {"cap_kanzan": 400}, "4t").cap_saisu == 688
+    assert resolve_capacity({}, {"cap_kanzan": 400}, "4t").cap_kg == 4000
