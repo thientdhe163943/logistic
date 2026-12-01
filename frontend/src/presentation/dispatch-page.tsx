@@ -706,8 +706,20 @@ function DispatchDay({ tenant, day, filtersOpen, visible }: { tenant: string; da
     setOperation(action);
   }
 
+  function rememberPlacement(shipmentId: string, vehicleId: number | null, minute?: number) {
+    const next = { ...placements };
+    if (vehicleId !== null && minute !== undefined) next[shipmentId] = { vehicleId, minute };
+    else delete next[shipmentId];
+    setPlacements(next);
+    try { localStorage.setItem(placementKey, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
+  }
+
   async function move(shipmentId: string, vehicleId: number | null, minute?: number) {
     if (!data?.can_edit || busy || shippedKeys.has(shipmentId) || (vehicleId !== null && shippedVehicles.has(vehicleId))) return;
+    if (vehicleId !== null && vehicleId === data.assignments[shipmentId] && minute !== undefined) {
+      rememberPlacement(shipmentId, vehicleId, minute);
+      return;
+    }
     setBusy(true);
     setNotice('');
     setPreview(undefined);
@@ -716,11 +728,7 @@ function DispatchDay({ tenant, day, filtersOpen, visible }: { tenant: string; da
         method: 'PUT',
         body: JSON.stringify({ shipment_id: shipmentId, vehicle_id: vehicleId, revision: data.revision }),
       });
-      const next = { ...placements };
-      if (vehicleId !== null && minute !== undefined) next[shipmentId] = { vehicleId, minute };
-      else delete next[shipmentId];
-      setPlacements(next);
-      try { localStorage.setItem(placementKey, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
+      rememberPlacement(shipmentId, vehicleId, minute);
       const refreshed = await draft.refetch();
       const affected = new Set([vehicleId, data.assignments[shipmentId]]);
       const messages = refreshed.data?.route_evaluation?.routes.filter(route => affected.has(route.vehicle_id))
@@ -991,6 +999,17 @@ function DispatchDay({ tenant, day, filtersOpen, visible }: { tenant: string; da
         }
         const regionId = (region: string) => `dispatch-region-${encodeURIComponent(region)}`;
         const canOrder = vehicle.id !== 0 && data.can_edit && !shippedVehicles.has(vehicle.id);
+        function dropHour(lane: Element | null, x: number) {
+          const cargo = lane?.querySelector('.dispatch-lane-cargo')?.getBoundingClientRect();
+          if (!cargo || cargo.width <= 0 || x < cargo.left || x >= cargo.right) return undefined;
+          return Math.floor((x - cargo.left) / (cargo.width / hours.length));
+        }
+        function displayedHour(row: Shipment) {
+          const placement = placements[row.key];
+          if (placement?.vehicleId === vehicle.id) return hourOf(placement.minute);
+          const { start, end } = deliveryWindow(row);
+          return hourOf(start ?? timings?.stops.find(stop => stop.key === row.key)?.arrival_minute ?? end);
+        }
         function reorder(key: string, end: number) {
           const keys = ordered.map(row => row.key);
           const start = keys.indexOf(key);
@@ -1020,12 +1039,11 @@ function DispatchDay({ tenant, day, filtersOpen, visible }: { tenant: string; da
             setHoverLane(undefined);
             setActiveDrag(undefined);
             if (shipment && shipment === activeDrag) {
-              const cargo = event.currentTarget.querySelector('.dispatch-lane-cargo')?.getBoundingClientRect();
               if (!vehicle.id) {
                 if (data.assignments[shipment]) void move(shipment, null);
-              } else if (cargo && cargo.width > 0 && event.clientX >= cargo.left) {
-                const minute = Math.floor((event.clientX - cargo.left) / (cargo.width / hours.length)) * 60;
-                void move(shipment, vehicle.id, Math.max(0, Math.min(1380, minute)));
+              } else {
+                const hour = dropHour(event.currentTarget, event.clientX);
+                if (hour !== undefined && hour < 24) void move(shipment, vehicle.id, hour * 60);
               }
             }
           }}>
@@ -1118,6 +1136,7 @@ function DispatchDay({ tenant, day, filtersOpen, visible }: { tenant: string; da
           <ul>{visibleShipments.map(row => {
             const index = ordered.indexOf(row);
             const { start, end } = deliveryWindow(row);
+            const placement = placements[row.key]?.vehicleId === vehicle.id ? placements[row.key].minute : undefined;
             const shipped = shippedKeys.has(row.key);
             const deadline = end ?? (start === undefined ? Infinity : (hourOf(start) + 1) * 60);
             const overdue = vehicle.id !== 0 && !shipped && (elapsed >= 1440 || elapsed >= deadline);
@@ -1139,6 +1158,9 @@ function DispatchDay({ tenant, day, filtersOpen, visible }: { tenant: string; da
               const shipment = event.dataTransfer.getData(shipmentDragType);
               if (!canOrder || busy || !shipment || shipment !== activeDrag ||
                 data.assignments[shipment] !== vehicle.id) return;
+              const source = shipments.find(item => item.key === shipment);
+              const hour = dropHour(event.currentTarget.closest('.dispatch-vehicle-row'), event.clientX);
+              if (!source || hour === undefined || hour !== displayedHour(source) || hour !== displayedHour(row)) return;
               event.preventDefault();
               event.stopPropagation();
               setHoverLane(undefined);
@@ -1146,7 +1168,7 @@ function DispatchDay({ tenant, day, filtersOpen, visible }: { tenant: string; da
               reorder(shipment, index);
             }}
             style={vehicle.id ? { gridColumn: shipmentColumns(start, end, timings?.stops.find(stop => stop.key === row.key)?.arrival_minute,
-              placements[row.key]?.vehicleId === vehicle.id ? placements[row.key].minute : undefined) } : undefined}
+              placement) } : undefined}
             className={`${activeDrag === row.key ? 'is-dragging' : ''}${shipped ? ' is-shipped' : ''}${overdue ? ' is-overdue' : ''}${selected === row.key ? ' is-selected' : ''}`}
             onDragEnd={event => {
               setHoverLane(undefined);
@@ -1177,6 +1199,7 @@ function DispatchDay({ tenant, day, filtersOpen, visible }: { tenant: string; da
               </> : <>
                 <strong className="dispatch-compact-cargo-name" title={row.store_name}>{row.store_name}</strong>
                 <small>{row.weight ?? '—'} kg · Saisu {row.saisu ?? '—'}</small>
+                {placement !== undefined && <small>{language === 'ja' ? '配車予定' : 'Giờ xếp'} {displayMinute(placement)}</small>}
                 <small title={`#${row.key} · ${delivery}`}>{delivery} · #{row.key}
                   {routeStops.get(row.key)?.shared_window && (language === 'ja' ? ' · 同一住所・近接' : ' · Cùng địa chỉ hoặc gần nhau')}
                 </small>
